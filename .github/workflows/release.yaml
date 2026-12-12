@@ -1,14 +1,12 @@
-name: Bump Version and Release
+name: Release
 
+# Merging a pull request that changes the version releases it; see .github/contributing.md.
+# Every run reconciles the latest default branch, so reruns and later pushes finish an interrupted release.
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Tag version (e.g., 1.0.0 or v1.0.0)'
-        required: true
-      message:
-        description: 'Tag message'
-        required: true
 
 concurrency:
   group: release
@@ -26,128 +24,33 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
 
       - name: Set up Git
         run: |
           git config user.name 'GitHub Actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
 
-      - name: Determine tag version
+      - name: Determine release state
+        id: state
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          REQUESTED_VERSION: ${{ github.event.inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_REF_TYPE" != "branch" || "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]]; then
+          if [[ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]]; then
             echo "Run the release workflow from the default branch: $DEFAULT_BRANCH."
             exit 1
           fi
-          if [[ ! "$REQUESTED_VERSION" =~ ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "Version must use semantic version format, for example 5.0.0 or v5.0.0."
-            exit 1
-          fi
-          git fetch origin "$DEFAULT_BRANCH"
-          git switch "$DEFAULT_BRANCH"
-          git merge --ff-only "origin/$DEFAULT_BRANCH"
 
-          VERSION_NUMBER="${REQUESTED_VERSION#v}"
-          RELEASE_FLOOR="$(
-            {
-              jq -r '.version' package.json
-              jq -r '.versions[].version' appcast.json
-            } | sort -V | tail -n 1
-          )"
-          if ! printf '%s\n%s\n' "$RELEASE_FLOOR" "$VERSION_NUMBER" | sort -V -C; then
-            echo "Version $VERSION_NUMBER is older than the current release floor $RELEASE_FLOOR."
-            exit 1
-          fi
-          echo "VERSION=v$VERSION_NUMBER" >> "$GITHUB_ENV"
+          VERSION_NUMBER="$(jq -r '.version' package.json)"
+          VERSION="v$VERSION_NUMBER"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "VERSION_NUMBER=$VERSION_NUMBER" >> "$GITHUB_ENV"
 
-      - name: Select release source
-        id: release_source
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          VERSION: ${{ env.VERSION }}
-          VERSION_NUMBER: ${{ env.VERSION_NUMBER }}
-        run: |
-          if git rev-parse --verify --quiet "refs/tags/$VERSION"; then
-            git fetch origin "$DEFAULT_BRANCH"
-            TAG_COMMIT="$(git rev-list -n 1 "$VERSION")"
-            if ! git merge-base --is-ancestor "$TAG_COMMIT" "origin/$DEFAULT_BRANCH"; then
-              echo "Existing tag $VERSION does not belong to the current release history."
-              exit 1
-            fi
-            git switch --detach "$VERSION"
-            if [[ "$(jq -r '.version' package.json)" != "$VERSION_NUMBER" ]] ||
-              [[ "$(jq -r '.version' public/info.json)" != "$VERSION_NUMBER" ]]; then
-              echo "Existing tag $VERSION does not contain matching project metadata."
-              exit 1
-            fi
-            echo "existing=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "existing=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-
-      - run: bun ci
-
-      - name: Update versions and package plugin
-        env:
-          VERSION_NUMBER: ${{ env.VERSION_NUMBER }}
-        run: bun run release "$VERSION_NUMBER"
-
-      - name: Validate release state
-        run: |
-          bun run lint
-          bun run test
-
-      - name: Commit and tag release
-        if: steps.release_source.outputs.existing == 'false'
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          MESSAGE: ${{ github.event.inputs.message }}
-          VERSION: ${{ env.VERSION }}
-        run: |
-          git add package.json public/info.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: release ${VERSION}"
-          fi
-          git tag -a "$VERSION" -m "$MESSAGE"
-
-      # Pushes to the default branch use the release App, which its ruleset allows to bypass pull requests.
-      # Create each token just before its push so build and dependency code never sees it.
-      - name: Create release App token
-        id: release_token
-        if: steps.release_source.outputs.existing == 'false'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-
-      - name: Push release
-        if: steps.release_source.outputs.existing == 'false'
-        env:
-          APP_TOKEN: ${{ steps.release_token.outputs.token }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          VERSION: ${{ env.VERSION }}
-        run: |
-          git push "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            "HEAD:refs/heads/$DEFAULT_BRANCH" "refs/tags/$VERSION" --atomic
-
-      - name: Inspect existing release
-        id: release_state
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ env.VERSION }}
-        run: |
           if ! RELEASES="$(gh release list --limit 1000 --json isDraft,tagName)"; then
             exit 1
           fi
-          STATE="$(
+          RELEASE_STATE="$(
             jq -r --arg version "$VERSION" '
               map(select(.tagName == $version))
               | if length == 0 then "missing"
@@ -156,87 +59,178 @@ jobs:
                 end
             ' <<< "$RELEASES"
           )"
-          echo "state=$STATE" >> "$GITHUB_OUTPUT"
-          if [[ "$STATE" == "draft" ]]; then
-            echo "overwrite=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "overwrite=false" >> "$GITHUB_OUTPUT"
+          echo "release_state=$RELEASE_STATE" >> "$GITHUB_OUTPUT"
+          if [[ "$RELEASE_STATE" != "published" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+          if ! jq -e --arg version "$VERSION_NUMBER" 'any(.versions[]; .version == $version)' appcast.json > /dev/null; then
+            echo "appcast=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Publish release
-        if: steps.release_state.outputs.state != 'published'
+      - name: Select release source
+        id: source
+        if: steps.state.outputs.publish == 'true'
+        run: |
+          if git rev-parse --verify --quiet "refs/tags/$VERSION"; then
+            RELEASE_COMMIT="$(git rev-list -n 1 "$VERSION")"
+            if ! git merge-base --is-ancestor "$RELEASE_COMMIT" HEAD; then
+              echo "Existing tag $VERSION does not belong to the current release history."
+              exit 1
+            fi
+          else
+            echo "tag=true" >> "$GITHUB_OUTPUT"
+            # The release is the commit that set the current version, not later commits on the branch.
+            RELEASE_COMMIT=""
+            while read -r COMMIT; do
+              if [[ "$(git show "$COMMIT^:package.json" 2> /dev/null | jq -r '.version')" != "$VERSION_NUMBER" ]]; then
+                RELEASE_COMMIT="$COMMIT"
+                break
+              fi
+            done < <(git log --first-parent --format=%H -- package.json)
+          fi
+          git switch --detach "$RELEASE_COMMIT"
+
+          if [[ "$(jq -r '.version' package.json)" != "$VERSION_NUMBER" ]] ||
+            [[ "$(jq -r '.version' public/info.json)" != "$VERSION_NUMBER" ]]; then
+            echo "Release source $RELEASE_COMMIT does not contain matching project metadata."
+            exit 1
+          fi
+
+      - name: Read release notes
+        if: steps.state.outputs.publish == 'true' || steps.state.outputs.appcast == 'true'
+        run: |
+          if [[ "$(jq -r '.version' release-notes.json 2> /dev/null)" != "$VERSION_NUMBER" ]]; then
+            echo "release-notes.json does not describe $VERSION; prepare the release with bun run release."
+            exit 1
+          fi
+          # A random delimiter keeps the notes from ending the value and adding environment entries.
+          DELIMITER="NOTES_$(openssl rand -hex 16)"
+          {
+            echo "NOTES<<$DELIMITER"
+            jq -r '.notes' release-notes.json
+            echo "$DELIMITER"
+          } >> "$GITHUB_ENV"
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.state.outputs.publish == 'true' || steps.state.outputs.appcast == 'true'
+        with:
+          bun-version-file: package.json
+
+      - if: steps.state.outputs.publish == 'true'
+        run: bun ci
+
+      - name: Package and validate release
+        if: steps.state.outputs.publish == 'true'
+        run: |
+          bun run release "$VERSION_NUMBER" "$NOTES"
+          if ! git diff --exit-code; then
+            echo "The release commit differs from what bun run release produces."
+            exit 1
+          fi
+          bun run lint
+          bun run test
+
+      - name: Tag release
+        if: steps.source.outputs.tag == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag -a "$VERSION" -m "$NOTES"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$VERSION"
+
+      - name: Upload draft release
+        if: steps.state.outputs.publish == 'true'
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
-          body: ${{ github.event.inputs.message }}
+          body: ${{ env.NOTES }}
           draft: true
           fail_on_unmatched_files: true
           files: dist/openai-translator-${{ env.VERSION_NUMBER }}.bobplugin
           name: ${{ env.VERSION }}
-          overwrite_files: ${{ steps.release_state.outputs.overwrite }}
+          overwrite_files: ${{ steps.state.outputs.release_state == 'draft' }}
           tag_name: ${{ env.VERSION }}
 
       - name: Verify and publish release
+        if: steps.state.outputs.publish == 'true'
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ github.token }}
-          RELEASE_STATE: ${{ steps.release_state.outputs.state }}
-          VERSION: ${{ env.VERSION }}
-          VERSION_NUMBER: ${{ env.VERSION_NUMBER }}
         run: |
           PACKAGE_PATH="dist/openai-translator-$VERSION_NUMBER.bobplugin"
           gh release download "$VERSION" --clobber --dir dist --pattern "openai-translator-$VERSION_NUMBER.bobplugin"
           unzip -t "$PACKAGE_PATH"
 
-          if [[ "$RELEASE_STATE" != "published" ]]; then
-            git fetch origin "$DEFAULT_BRANCH"
-            RELEASE_FLOOR="$(
-              {
-                git show "origin/$DEFAULT_BRANCH:package.json" | jq -r '.version'
-                git show "origin/$DEFAULT_BRANCH:appcast.json" | jq -r '.versions[].version'
-              } | sort -V | tail -n 1
-            )"
-            if ! printf '%s\n%s\n' "$RELEASE_FLOOR" "$VERSION_NUMBER" | sort -V -C; then
-              echo "Version $VERSION_NUMBER is older than the current release floor $RELEASE_FLOOR."
-              exit 1
-            fi
-            gh release edit "$VERSION" --draft=false --latest
+          git fetch origin "$DEFAULT_BRANCH"
+          RELEASE_FLOOR="$(
+            {
+              git show "origin/$DEFAULT_BRANCH:package.json" | jq -r '.version'
+              git show "origin/$DEFAULT_BRANCH:appcast.json" | jq -r '.versions[].version'
+            } | sort -V | tail -n 1
+          )"
+          if ! printf '%s\n%s\n' "$RELEASE_FLOOR" "$VERSION_NUMBER" | sort -V -C; then
+            echo "Version $VERSION_NUMBER is older than the current release floor $RELEASE_FLOOR."
+            exit 1
           fi
+          gh release edit "$VERSION" --draft=false --latest
 
-      - name: Update Appcast
+      # The Appcast reaches the default branch through a pull request, rebuilt on the latest branch
+      # by every run until it merges, so a branch that falls behind is brought up to date by the next push.
+      - name: Prepare Appcast
         id: appcast
+        if: steps.state.outputs.appcast == 'true'
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          MESSAGE: ${{ github.event.inputs.message }}
-          VERSION_NUMBER: ${{ env.VERSION_NUMBER }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git switch "$DEFAULT_BRANCH"
-          git fetch origin "$DEFAULT_BRANCH"
-          git merge --ff-only "origin/$DEFAULT_BRANCH"
+          gh release download "$VERSION" --clobber --dir dist --pattern "openai-translator-$VERSION_NUMBER.bobplugin"
 
-          bun scripts/package.mts appcast "$VERSION_NUMBER" "$MESSAGE"
-          git add appcast.json
-          if git diff --cached --quiet; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
+          git fetch origin "$DEFAULT_BRANCH"
+          git switch --force-create "release/appcast-$VERSION" "origin/$DEFAULT_BRANCH"
+          if [[ "$(jq -r '.version' package.json)" != "$VERSION_NUMBER" ]]; then
+            echo "The default branch moved past $VERSION; its own run publishes the Appcast."
             exit 0
           fi
 
+          bun scripts/package.mts appcast "$VERSION_NUMBER" "$NOTES"
+          git add appcast.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
           git commit -m "chore: update appcast for ${VERSION}"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Create appcast App token
-        id: appcast_token
+      # Create the token just before use so build and dependency code never sees it. Pushes and pull
+      # requests made with it, unlike those made with GITHUB_TOKEN, run the checks the branch rules require.
+      - name: Create release App token
+        id: app_token
         if: steps.appcast.outputs.changed == 'true'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
+          permission-pull-requests: write
 
-      - name: Push Appcast
+      - name: Open Appcast pull request
         if: steps.appcast.outputs.changed == 'true'
         env:
-          APP_TOKEN: ${{ steps.appcast_token.outputs.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
         run: |
-          git push "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            "HEAD:refs/heads/$DEFAULT_BRANCH"
+          BRANCH="release/appcast-$VERSION"
+          PR="$(gh pr list --head "$BRANCH" --base "$DEFAULT_BRANCH" --state open --json autoMergeRequest,url --jq '.[0] // {}')"
+          PR_URL="$(jq -r '.url // ""' <<< "$PR")"
+          if [[ "$(jq -r '.autoMergeRequest != null' <<< "$PR")" == "true" ]]; then
+            # Auto-merge is enabled again below for the new head.
+            gh pr merge "$PR_URL" --disable-auto
+          fi
+
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
+          if [[ -z "$PR_URL" ]]; then
+            PR_URL="$(
+              gh pr create --base "$DEFAULT_BRANCH" --head "$BRANCH" \
+                --title "chore: update appcast for ${VERSION}" \
+                --body "Adds ${VERSION} to the Appcast that installed plugins read for updates. The release workflow opened this pull request after publishing the release and merges it once the required checks pass."
+            )"
+          fi
+          gh pr merge "$PR_URL" --auto --squash --match-head-commit "$(git rev-parse HEAD)"
