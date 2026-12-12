@@ -131,9 +131,9 @@ The benchmark excludes network latency. Compare results only when the machine, B
 
 Local packages append a lowercase development build suffix to the repository version only inside the generated archive. Bob ignores lower, equal, and extra-component versions during installation; `<current-version>dev<build>` is newer than the matching stable version and older than the next patch release.
 
-Version metadata and its annotated tag are pushed atomically. A new GitHub release stays unpublished until its plugin asset uploads successfully. Reruns build from the tagged source: an unfinished draft asset may be replaced, while a published release is never modified and its existing asset supplies the Appcast hash.
+Nothing pushes to the default branch directly. A release is a pull request whose version metadata and `release-notes.json` come from `bun run release`, and every push to the default branch runs the release workflow against its latest state. When that version's GitHub release is already published and the Appcast lists it, the run does nothing. Otherwise it releases the commit that set the version, not later commits, after checking that rerunning `bun run release` on that commit changes no file. A new GitHub release stays unpublished until its plugin asset uploads successfully. Reruns build from the tagged source: an unfinished draft asset may be replaced, while a published release is never modified and its existing asset supplies the Appcast hash.
 
-The Appcast is committed only after the release asset is available. If the default branch advances before that commit is pushed, the push fails without moving the tag or replacing the published asset; rerunning the workflow rebuilds the Appcast from those canonical bytes.
+The Appcast is written only after the release asset is published, so it reaches the default branch through a second pull request that the release GitHub App opens and sets to merge automatically; pull requests opened with the workflow's own token would not run the required checks. Auto-merge does not update a branch that falls behind, so every run that finds the Appcast without the current version rebuilds that branch on the latest default branch; the push that left it behind starts such a run.
 
 ## Comparable-project review
 

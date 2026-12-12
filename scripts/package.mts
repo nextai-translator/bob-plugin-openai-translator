@@ -58,6 +58,26 @@ export const validateReleaseVersion = (
   }
 };
 
+// A release pull request may not repeat a listed version or start before the previous release reaches the Appcast.
+export const validateNewRelease = (
+  target: string,
+  projectVersion: string,
+  releasedVersions: readonly string[],
+): void => {
+  if (releasedVersions.includes(target)) {
+    throw new Error(`Version ${target} is already in the Appcast`);
+  }
+  if (
+    target !== projectVersion &&
+    releasedVersions.length > 0 &&
+    !releasedVersions.includes(projectVersion)
+  ) {
+    throw new Error(
+      `Release ${projectVersion} has not reached the Appcast; merge its Appcast pull request first`,
+    );
+  }
+};
+
 export const formatDevelopmentVersion = (
   releaseVersion: string,
   build: number,
@@ -93,6 +113,7 @@ async function updateProjectVersion(version: string): Promise<void> {
       )
     : [];
   validateReleaseVersion(version, projectFiles[0].version, releasedVersions);
+  validateNewRelease(version, projectFiles[0].version, releasedVersions);
 
   for (const { filePath, source } of projectFiles) {
     await Bun.write(
@@ -240,13 +261,18 @@ if (import.meta.main) {
     switch (command) {
       case 'release': {
         const version = process.argv[3];
+        const notes = process.argv[4];
 
-        if (!version) {
-          console.error('Usage: bun run release <version>');
+        if (!version || !notes?.trim()) {
+          console.error('Usage: bun run release <version> <notes>');
           process.exit(1);
         }
 
         await updateProjectVersion(version);
+        await Bun.write(
+          path.resolve(rootDir, 'release-notes.json'),
+          `${JSON.stringify({ version, notes: notes.trim() }, null, 2)}\n`,
+        );
         await buildAndCheck();
         const packagePath = await packagePlugin(version);
         console.log(`Release package created: ${packagePath}`);
