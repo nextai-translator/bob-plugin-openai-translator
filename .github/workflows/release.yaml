@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Set up Git
         run: |
@@ -116,7 +116,27 @@ jobs:
             git commit -m "chore: release ${VERSION}"
           fi
           git tag -a "$VERSION" -m "$MESSAGE"
-          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH" "refs/tags/$VERSION" --atomic
+
+      # Pushes to the default branch use the release App, which its ruleset allows to bypass pull requests.
+      # Create each token just before its push so build and dependency code never sees it.
+      - name: Create release App token
+        id: release_token
+        if: steps.release_source.outputs.existing == 'false'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Push release
+        if: steps.release_source.outputs.existing == 'false'
+        env:
+          APP_TOKEN: ${{ steps.release_token.outputs.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          VERSION: ${{ env.VERSION }}
+        run: |
+          git push "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "HEAD:refs/heads/$DEFAULT_BRANCH" "refs/tags/$VERSION" --atomic
 
       - name: Inspect existing release
         id: release_state
@@ -183,6 +203,7 @@ jobs:
           fi
 
       - name: Update Appcast
+        id: appcast
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           MESSAGE: ${{ github.event.inputs.message }}
@@ -195,8 +216,27 @@ jobs:
           bun scripts/package.mts appcast "$VERSION_NUMBER" "$MESSAGE"
           git add appcast.json
           if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           git commit -m "chore: update appcast for ${VERSION}"
-          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Create appcast App token
+        id: appcast_token
+        if: steps.appcast.outputs.changed == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Push Appcast
+        if: steps.appcast.outputs.changed == 'true'
+        env:
+          APP_TOKEN: ${{ steps.appcast_token.outputs.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git push "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "HEAD:refs/heads/$DEFAULT_BRANCH"
