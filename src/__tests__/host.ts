@@ -21,6 +21,11 @@ const createData = (initial: Uint8Array): Data => {
     appendData: (data: Data) => {
       bytes = Buffer.concat([bytes, Buffer.from(data.toByteArray())]);
     },
+    get length() {
+      return bytes.length;
+    },
+    subData: (start: number, end: number) =>
+      createData(bytes.subarray(start, end)),
     toByteArray: () => [...bytes],
     toUTF8: () => {
       try {

@@ -110,6 +110,16 @@ export const requestText = async (
   return text;
 };
 
+// Returns the text and the bytes of a character whose end has not arrived yet.
+const decode = (data: Data): [text: string, rest?: Data] => {
+  const { length } = data;
+  for (let end = length; end > 0 && end > length - 4; end -= 1) {
+    const text = data.subData(0, end).toUTF8();
+    if (text) return end < length ? [text, data.subData(end, length)] : [text];
+  }
+  return ['', data];
+};
+
 export const streamText = async (
   config: PluginConfig,
   request: HttpRequest,
@@ -175,15 +185,11 @@ export const streamText = async (
             if (closed || streamError) return;
             // Bob decodes each chunk alone and gives no text when a chunk
             // starts or ends inside a character.
-            if (undecoded) {
-              undecoded.appendData(rawData);
-              chunk = undecoded.toUTF8();
+            if (undecoded || !chunk) {
+              undecoded?.appendData(rawData);
+              [chunk, undecoded] = decode(undecoded ?? rawData);
+              if (!chunk) return;
             }
-            if (!chunk) {
-              undecoded ??= rawData;
-              return;
-            }
-            undecoded = undefined;
             if (body.length <= MAX_BODY_LENGTH) body += chunk;
             parser.feed(chunk);
           },

@@ -98,6 +98,14 @@ describe('streaming response', () => {
     }
   });
 
+  it('shows the text before a character that never arrives whole', async () => {
+    const bytes = Buffer.from(sse(chatDelta('你'), chatDelta('好')));
+    const { streamed } = await run(CHAT, [
+      bytes.subarray(0, bytes.indexOf('好') + 1),
+    ]);
+    expect(streamed).toEqual([textResult('你')]);
+  });
+
   it('shows only the text inside result tags', async () => {
     const { completion, streamed } = await run(
       { ...CHAT, customSystemPrompt: '' },
