@@ -28,10 +28,12 @@ export const translateText = async (
     const readReply = (reply: string, complete: boolean): string =>
       hasResultTags ? extractResultText(reply, complete, query.text) : reply;
 
+    let shown = '';
     const reply = config.stream
       ? await streamText(config, request, (partialReply) => {
           const text = readReply(partialReply, false);
-          if (text) {
+          if (text && text !== shown) {
+            shown = text;
             query.onStream({ result: createTranslateResult(query, text) });
           }
         })

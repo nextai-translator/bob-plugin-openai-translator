@@ -110,6 +110,16 @@ export const requestText = async (
   return text;
 };
 
+// Returns the text and the bytes after it that do not decode yet. Bob 1.22.0
+// has no `length` on its data objects, and `subData` fails at the end of them.
+const decode = (bytes: number[]): [text: string, rest: number[]] => {
+  for (let end = bytes.length; end > 0 && end > bytes.length - 4; end -= 1) {
+    const text = $data.fromByteArray(bytes.slice(0, end)).toUTF8();
+    if (typeof text === 'string') return [text, bytes.slice(end)];
+  }
+  return ['', bytes];
+};
+
 export const streamText = async (
   config: PluginConfig,
   request: HttpRequest,
@@ -121,6 +131,7 @@ export const streamText = async (
   let text = '';
   let ended = false;
   let closed = false;
+  let undecoded: number[] = [];
   let streamError: ServiceError | undefined;
   let errorEvent: Json | undefined;
 
@@ -170,10 +181,26 @@ export const streamText = async (
       new Promise((resolve) => {
         $http.streamRequest({
           ...request,
-          streamHandler: (chunk) => {
-            if (closed || streamError || !chunk.text) return;
-            if (body.length <= MAX_BODY_LENGTH) body += chunk.text;
-            parser.feed(chunk.text);
+          streamHandler: ({ text: chunk, rawData }) => {
+            if (closed || streamError) return;
+            // Bob decodes each chunk alone and gives no text when a chunk
+            // starts or ends inside a character. Waiting bytes are damaged when
+            // the next chunk starts a character or they exceed three bytes.
+            let isDamaged = undecoded.length > 0;
+            if (!chunk) {
+              [chunk, undecoded] = decode([
+                ...undecoded,
+                ...rawData.toByteArray(),
+              ]);
+              isDamaged = undecoded.length > 3;
+            }
+            if (isDamaged) {
+              failParsing('The stream is not valid UTF-8');
+              return;
+            }
+            if (!chunk) return;
+            if (body.length <= MAX_BODY_LENGTH) body += chunk;
+            parser.feed(chunk);
           },
           handler: (result) => {
             closed = true;
@@ -190,10 +217,12 @@ export const streamText = async (
     throw createHttpError(config, statusCode, errorEvent ?? body);
   }
   if (streamError) throw streamError;
-  if (!ended) {
+  if (!ended || undecoded.length) {
     throw (
       findStreamError(asRecord(parseJson(body))) ??
-      createApiError('API 流式响应未正常完成')
+      createApiError(
+        '连接提前结束，译文可能不完整。如果每次都这样，请关闭流式输出',
+      )
     );
   }
   return text;

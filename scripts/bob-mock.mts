@@ -41,6 +41,7 @@ const SCENARIOS = [
   'long',
   'ok',
   'slow',
+  'split',
 ].sort();
 
 const choice = (fields: object, finish_reason: string | null) => ({
@@ -83,6 +84,23 @@ const server = http.createServer(async (request, response) => {
   }
 
   response.writeHead(200, { 'content-type': 'text/event-stream' });
+  if (name === 'split') {
+    // Every packet starts or ends inside a character, which Bob cannot decode.
+    const bytes = Buffer.from(
+      [...'<result>一二三四五六七八九十</result>']
+        .map((content) => choice({ delta: { content } }, null))
+        .concat(choice({ delta: {} }, 'stop'))
+        .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+        .join(''),
+    );
+    const cuts = [...'三五八'].map((text) => bytes.indexOf(text) + 1);
+    for (const [index, cut] of [...cuts, bytes.length].entries()) {
+      response.write(bytes.subarray(cuts[index - 1] ?? 0, cut));
+      await Bun.sleep(300);
+    }
+    response.end();
+    return;
+  }
   const send = (content: string, finish_reason: string | null = null) =>
     response.write(
       `data: ${JSON.stringify(choice({ delta: { content } }, finish_reason))}\n\n`,

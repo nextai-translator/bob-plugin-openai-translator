@@ -14,7 +14,7 @@ export interface Protocol {
   createBody(config: PluginConfig, prompts: Prompts): Json;
   createValidationBody(config: PluginConfig): Json;
   findStreamError(event: Json): ServiceError | undefined;
-  readStreamText(event: Json): string | null | undefined;
+  readStreamText(event: Json): string;
   /** A stream that closes without such an event was cut off. */
   isStreamEnd(event: Json | '[DONE]'): boolean;
   findResponseError(data: Json): ServiceError | undefined;
@@ -86,7 +86,7 @@ const responses: Protocol = {
     stream: false,
   }),
   findStreamError: (event) =>
-    findResponsesError(event) ?? findOpenAiError(event),
+    findOpenAiError(event) ?? findResponsesError(event),
   readStreamText: ({ type, delta }) =>
     type === 'response.output_text.delta' ? asString(delta) : '',
   isStreamEnd: (event) =>
@@ -163,7 +163,7 @@ const chatCompletions: Protocol = {
   },
   findStreamError: findChatError,
   readStreamText: (event) =>
-    getPath(event, 'choices', '0', 'delta', 'content') as string | null,
+    asString(getPath(event, 'choices', '0', 'delta', 'content')),
   // Either marker is enough, because compatible services may omit one.
   isStreamEnd: (event) =>
     event === '[DONE]' ||

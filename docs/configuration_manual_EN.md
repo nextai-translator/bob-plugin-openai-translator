@@ -63,7 +63,7 @@ Streaming is enabled by default, so text appears as the model generates it. Disa
 
 Both modes respond to Bob's cancellation action. Invalid stream data, API errors, empty responses, and responses cut off by a length limit, a content filter, or a dropped connection are returned as failures.
 
-If every translation is complete but still ends with `API 流式响应未正常完成`, the service does not send an end-of-stream marker. Turn streaming off for it.
+When streaming, a service sends a final signal after the last piece of text. If the connection ends without it, the plugin cannot tell whether the translation is complete, so it keeps the text received so far and shows `连接提前结束，译文可能不完整。如果每次都这样，请关闭流式输出` (the connection ended early and the translation may be incomplete). If this happens once, translate again. If it happens every time although the text is complete, the service never sends the signal; turn streaming off, which does not need it.
 
 ## Output format
 

@@ -35,7 +35,7 @@ const geminiChunk = (text: string, finishReason?: string) => ({
 
 const run = (
   options: Record<string, string>,
-  chunks: string[],
+  chunks: Array<string | Uint8Array>,
   statusCode = 200,
 ) => runTranslate({ ...PLAIN, ...options }, { chunks, statusCode });
 
@@ -84,6 +84,63 @@ describe('streaming response', () => {
     expect(completion).toEqual({ result: textResult('你好') });
   });
 
+  it('keeps characters that arrive in two or more chunks', async () => {
+    const bytes = Buffer.from(
+      sse(chatDelta('你'), chatDelta('好😀'), chatDelta('', 'stop')),
+    );
+    for (const size of [1, 2, 5, 64]) {
+      const chunks = Array.from(
+        { length: Math.ceil(bytes.length / size) },
+        (_, index) => bytes.subarray(index * size, (index + 1) * size),
+      );
+      const { completion } = await run(CHAT, [Buffer.alloc(0), ...chunks]);
+      expect(completion).toEqual({ result: textResult('你好😀') });
+    }
+  });
+
+  it('accepts a byte order mark in its own chunks', async () => {
+    const { completion } = await run(CHAT, [
+      Buffer.from([0xef, 0xbb]),
+      Buffer.from([0xbf]),
+      sse(chatDelta('你好', 'stop')),
+    ]);
+    expect(completion).toEqual({ result: textResult('你好') });
+  });
+
+  it('shows the text before a character that never arrives whole', async () => {
+    const bytes = Buffer.from(sse(chatDelta('你'), chatDelta('好')));
+    const { streamed } = await run(CHAT, [
+      bytes.subarray(0, bytes.indexOf('好') + 1),
+    ]);
+    expect(streamed).toEqual([textResult('你')]);
+  });
+
+  it.each([
+    ['alone', [0xff]],
+    ['in a longer chunk', [0xff, 0xff, 0xff, 0xff]],
+    ['after a comment', [...Buffer.from(': ping'), 0xff, 0x0a, 0x0a]],
+  ])('fails on invalid bytes %s', async (_name, damaged) => {
+    const { completion, streamed } = await run(CHAT, [
+      sse(chatDelta('你')),
+      Buffer.from(damaged),
+      sse(chatDelta('好', 'stop')),
+    ]);
+    expect(streamed).toEqual([textResult('你')]);
+    expect(completion).toMatchObject({
+      error: { message: '流式响应格式无效' },
+    });
+  });
+
+  it('fails when the last chunk ends inside a character', async () => {
+    const { completion } = await run(CHAT, [
+      Buffer.concat([
+        Buffer.from(sse(chatDelta('你', 'stop'))),
+        Buffer.from([0xff]),
+      ]),
+    ]);
+    expect(completion).toHaveProperty('error');
+  });
+
   it('shows only the text inside result tags', async () => {
     const { completion, streamed } = await run(
       { ...CHAT, customSystemPrompt: '' },
@@ -94,7 +151,7 @@ describe('streaming response', () => {
         'data: [DONE]\n\n',
       ],
     );
-    expect(streamed).toEqual(['你', '你好', '你好'].map(textResult));
+    expect(streamed).toEqual(['你', '你好'].map(textResult));
     expect(completion).toEqual({ result: textResult('你好') });
   });
 
@@ -107,7 +164,10 @@ describe('streaming response', () => {
     const { completion, streamed } = await run(options, [sse(event)]);
     expect(streamed).toEqual([textResult('partial')]);
     expect(completion).toMatchObject({
-      error: { type: 'api', message: 'API 流式响应未正常完成' },
+      error: {
+        type: 'api',
+        message: '连接提前结束，译文可能不完整。如果每次都这样，请关闭流式输出',
+      },
     });
   });
 
@@ -120,6 +180,11 @@ describe('streaming response', () => {
         message: 'bad',
         addition: 'code: invalid_api_key, type: error',
       },
+    ],
+    [
+      RESPONSES,
+      [{ type: 'error', error: { code: 'server_error', message: 'busy' } }],
+      { type: 'api', message: 'busy', addition: 'code: server_error' },
     ],
     [
       RESPONSES,
