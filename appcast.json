@@ -2,6 +2,14 @@
   "identifier": "yetone.openai.translator",
   "versions": [
     {
+      "version": "5.2.3",
+      "desc": "修复流式输出时译文偶尔缺字、连接中断后把半截译文当成完整结果的问题；更新模型列表",
+      "sha256": "84d910071065ed9e7829c9c9ab132a3b029d8fc5c6ab5b43e3ca46d65376d069",
+      "url": "https://github.com/nextai-translator/bob-plugin-openai-translator/releases/download/v5.2.3/openai-translator-5.2.3.bobplugin",
+      "minBobVersion": "1.8.0",
+      "timestamp": 1798053268860
+    },
+    {
       "version": "5.2.2",
       "desc": "修复部分模型把原文译成其他语言、回答原文或原样返回的问题；系统指令中的 $targetLang 现在替换为语言代码加该语言自己的名称，例如 zh-CN (简体中文)，已保存的自定义指令同样生效",
       "sha256": "079406d39158a471956871a205befbe8fbd53f49552925e15d906f65ddd45662",
