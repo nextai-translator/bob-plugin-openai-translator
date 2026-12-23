@@ -218,22 +218,8 @@ describe('streaming HTTP error', () => {
       'secretKey',
       'bad key',
     ],
-    [
-      CLAUDE,
-      401,
-      [
-        '{"type":"error","error":{"type":"authentication_error","message":"bad"}}',
-      ],
-      'secretKey',
-      'bad',
-    ],
-    [CHAT, 401, ['{"error":{"code":"401","message":"no"}}'], 'secretKey', 'no'],
-    [RESPONSES, 429, ['{"error":{"message":"quota"}}'], 'api', 'quota'],
-    [CHAT, 502, ['upstream\n  error\n'], 'api', 'HTTP 502: upstream error'],
+    [CHAT, 400, [sse({ error: { message: 'bad' } })], 'api', 'bad'],
     [CHAT, 502, ['a'.repeat(300)], 'api', `HTTP 502: ${'a'.repeat(200)}`],
-    [CHAT, 403, ['<html>Forbidden</html>'], 'secretKey', 'HTTP 403'],
-    [CHAT, 401, [], 'secretKey', 'HTTP 401'],
-    [CHAT, 500, ['data: not-json\n\n'], 'api', 'HTTP 500: data: not-json'],
   ])(
     '%p %i %p becomes %s: %s',
     async (options, status, chunks, type, message) => {

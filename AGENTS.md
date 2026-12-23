@@ -34,9 +34,10 @@ When evidence does not settle a user-facing behavior, present the tradeoff to th
 - Take model controls from the provider's current documentation. For unknown models and compatible APIs, omit optional controls instead of inferring support.
 - Judge performance by local work and bundle size, not network latency.
 
-## Documentation
+## Documentation and tests
 
 - `README.md` and `docs/README_EN.md` cover installation, the configuration manuals cover user guidance, `docs/architecture.md` covers reasons and measurements, and `.github/contributing.md` covers procedures. Link to the exact section instead of repeating it.
+- Prevent a repeatable mistake with a type or structure if you can, then with lint, then with a test. Write a rule here only for what none of them can catch. A test covers behavior; it does not repeat a table or label from the source.
 - Keep a document, comment, or test only when a user or maintainer would go wrong without it. Do not write down what the code, a test, or Bob's settings already show, because the copy goes stale.
 - Keep both languages, Bob metadata, runtime defaults, and tests aligned.
 - Sort unordered links, examples, and mappings by their displayed label. Keep the order of steps.

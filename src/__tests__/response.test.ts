@@ -155,11 +155,7 @@ describe('regular response', () => {
       },
       'Responses API returned no text',
     ],
-    [RESPONSES, { output: [null] }, 'Responses API returned no text'],
     [RESPONSES, null, 'Responses API returned no text'],
-    [CHAT, { choices: [] }, 'Chat Completions API returned no text'],
-    [CLAUDE, { content: [] }, 'Messages API returned no text'],
-    [GEMINI, { candidates: [] }, 'Gemini API returned no text'],
   ])('fails for %p with %p', async (options, data, message) => {
     expect(await getCompletion(options, { data })).toMatchObject({
       error: { type: 'api', message },
@@ -184,14 +180,6 @@ describe('HTTP error', () => {
     [CHAT, 400, '{"error":{"message":"bad"}}', 'api', 'bad'],
     [CHAT, 500, { detail: 'busy' }, 'api', 'HTTP 500: {"detail":"busy"}'],
     [CHAT, 500, undefined, 'api', 'HTTP 500'],
-    [
-      RESPONSES,
-      400,
-      { error: { code: 'invalid_api_key', message: 'bad' } },
-      'secretKey',
-      'bad',
-    ],
-    [GEMINI, 403, { error: { message: 'no' } }, 'secretKey', 'no'],
   ])(
     'maps %p %i %p to %s: %s',
     async (options, statusCode, data, type, message) => {

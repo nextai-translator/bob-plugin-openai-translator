@@ -1,0 +1,6 @@
+{
+  // Bob's JavaScriptCore has no Bun, Node.js, or browser globals.
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["@bob-translate/types"] },
+  "include": ["*.ts"]
+}

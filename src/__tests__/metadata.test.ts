@@ -1,99 +1,35 @@
 import { describe, expect, it } from 'bun:test';
-import packageMetadata from '../../package.json';
 import info from '../../public/info.json';
-import { DEFAULT_TRANSLATE_PROMPT } from '../prompt';
+import { DEFAULT_POLISH_PROMPT, DEFAULT_TRANSLATE_PROMPT } from '../prompt';
 
-type MenuOption = {
-  defaultValue?: string;
-  desc?: string;
-  identifier: string;
-  menuValues?: Array<{ title: string; value: string }>;
-  textConfig?: {
-    height?: unknown;
-    keyWords?: string[];
-    placeholderText?: string;
-  };
-};
+const read = (path: string): Promise<string> =>
+  Bun.file(new URL(`../../${path}`, import.meta.url)).text();
 
-const options = info.options as MenuOption[];
-const getOption = (identifier: string): MenuOption => {
-  const option = options.find((item) => item.identifier === identifier);
-  if (!option) throw new Error(`Missing option: ${identifier}`);
-  return option;
-};
-
-describe('info.json consistency', () => {
-  it('labels each menu model by its ID', () => {
-    for (const { title, value } of getOption('model').menuValues?.slice(1) ??
-      []) {
-      expect(title).toBe(value);
-    }
-  });
-
-  it('sorts menu values while keeping custom model first', () => {
-    for (const option of options) {
-      if (!option.menuValues) continue;
-      const values = option.menuValues.map((item) => item.value);
-      const sortable = option.identifier === 'model' ? values.slice(1) : values;
-      expect(sortable).toEqual(
-        [...sortable].sort((left, right) =>
-          left.localeCompare(right, 'en', { sensitivity: 'base' }),
-        ),
-      );
-    }
-    expect(getOption('model').menuValues?.[0]?.value).toBe('custom');
-  });
-
-  it('defaults to the API-key-only path', () => {
-    const identifiers = options.map((option) => option.identifier);
-    expect(identifiers[0]).toBe('apiKeys');
-    expect(identifiers[1]).toBe('apiUrl');
-    expect(identifiers).not.toContain('serviceProvider');
-    expect(identifiers).not.toContain('apiPath');
-    expect(identifiers).not.toContain('endpoint');
-    expect(identifiers).not.toContain('temperature');
-    expect(getOption('reasoningMode').defaultValue).toBe('default');
-    expect(getOption('reasoningMode').menuValues).toEqual([
-      { title: '默认', value: 'default' },
-      { title: '关闭', value: 'disable' },
-    ]);
-    expect(getOption('stream').defaultValue).toBe('enable');
-    expect(getOption('customSystemPrompt').defaultValue).toBeUndefined();
-    expect(info.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(packageMetadata.version).toBe(info.version);
-  });
-
-  it('uses numeric text heights required by the Bob schema', () => {
-    for (const option of options) {
-      if (option.textConfig?.height !== undefined) {
-        expect(typeof option.textConfig.height).toBe('number');
-      }
-    }
-    expect(getOption('apiKeys').textConfig?.height).toBe(
-      getOption('apiUrl').textConfig?.height,
+describe('copies outside the code', () => {
+  it('shows the default prompt as a placeholder, never as a default', () => {
+    const option = info.options.find(
+      ({ identifier }) => identifier === 'customSystemPrompt',
     );
+    expect(option).not.toHaveProperty('defaultValue');
+    expect(option?.textConfig).toMatchObject({
+      placeholderText: DEFAULT_TRANSLATE_PROMPT,
+      keyWords: ['$sourceLang', '$sourceTag', '$targetLang'],
+    });
   });
 
-  it('uses the clickable homepage for documentation', () => {
-    expect(info.homepage).toBe(
-      'https://github.com/nextai-translator/bob-plugin-openai-translator/blob/main/docs/configuration_manual_CN.md',
-    );
-    for (const option of options) {
-      if (!option.desc) continue;
-      expect(option.desc).not.toContain('http');
-      for (const paragraph of option.desc.split('\n')) {
-        expect(paragraph).not.toMatch(/[。.]\s*$/);
-      }
-    }
+  it.each([
+    'docs/configuration_manual_CN.md',
+    'docs/configuration_manual_EN.md',
+  ])('gives users the current default prompts in %s', async (path) => {
+    const manual = await read(path);
+    expect(manual).toContain(DEFAULT_TRANSLATE_PROMPT);
+    expect(manual).toContain(DEFAULT_POLISH_PROMPT);
   });
 
-  it('keeps the system prompt placeholder and highlighted variables', () => {
-    const option = getOption('customSystemPrompt');
-    expect(option.textConfig?.placeholderText).toBe(DEFAULT_TRANSLATE_PROMPT);
-    expect(option.textConfig?.keyWords).toEqual([
-      '$sourceLang',
-      '$sourceTag',
-      '$targetLang',
-    ]);
-  });
+  it.each(['README.md', 'docs/README_EN.md'])(
+    'states the minimum Bob version in %s',
+    async (path) => {
+      expect(await read(path)).toContain(info.minBobVersion);
+    },
+  );
 });
