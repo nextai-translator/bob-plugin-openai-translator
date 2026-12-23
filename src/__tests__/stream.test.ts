@@ -106,6 +106,14 @@ describe('streaming response', () => {
     expect(streamed).toEqual([textResult('你')]);
   });
 
+  it('continues after a chunk with invalid bytes', async () => {
+    const { completion } = await run(CHAT, [
+      Buffer.from([0xff, 0xff, 0xff, 0xff, 0x0a]),
+      sse(chatDelta('你好', 'stop')),
+    ]);
+    expect(completion).toEqual({ result: textResult('你好') });
+  });
+
   it('shows only the text inside result tags', async () => {
     const { completion, streamed } = await run(
       { ...CHAT, customSystemPrompt: '' },

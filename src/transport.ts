@@ -117,7 +117,8 @@ const decode = (data: Data): [text: string, rest?: Data] => {
     const text = data.subData(0, end).toUTF8();
     if (text) return end < length ? [text, data.subData(end, length)] : [text];
   }
-  return ['', data];
+  // An unfinished character has at most three bytes; longer data is damaged.
+  return length < 4 ? ['', data] : [''];
 };
 
 export const streamText = async (
