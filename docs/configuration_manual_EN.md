@@ -61,7 +61,9 @@ For a URL ending in `/chat/completions` or `/responses`, an Azure host (`*.opena
 
 Streaming is enabled by default, so text appears as the model generates it. Disable it to wait for the complete result.
 
-Both modes respond to Bob's cancellation action. Invalid stream data, API errors, empty responses, and responses the service reports as cut off by a length limit or content filter are returned as failures.
+Both modes respond to Bob's cancellation action. Invalid stream data, API errors, empty responses, and responses cut off by a length limit, a content filter, or a dropped connection are returned as failures.
+
+If every translation is complete but still ends with `API 流式响应未正常完成`, the service does not send an end-of-stream marker. Turn streaming off for it.
 
 ## Output format
 

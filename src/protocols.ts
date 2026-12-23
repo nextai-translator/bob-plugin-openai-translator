@@ -1,10 +1,6 @@
 import type { ServiceError } from '@bob-translate/types';
 import type { ApiProtocol, PluginConfig } from './config';
-import {
-  createApiError,
-  createUnfinishedError,
-  errorTypeForStatus,
-} from './error';
+import { createApiError, createUnfinishedError } from './error';
 import { asRecord, asString, getPath, isRecord, type Json } from './json';
 import type { Prompts } from './prompt';
 import { getLowestReasoning } from './reasoning';
@@ -19,11 +15,10 @@ export interface Protocol {
   createValidationBody(config: PluginConfig): Json;
   findStreamError(event: Json): ServiceError | undefined;
   readStreamText(event: Json): string | null | undefined;
-  /** Present only when a stream without this event is known to be cut off. */
-  isStreamEnd?(event: Json): boolean;
+  /** A stream that closes without such an event was cut off. */
+  isStreamEnd(event: Json | '[DONE]'): boolean;
   findResponseError(data: Json): ServiceError | undefined;
   readText(data: Json): string;
-  createHttpError(statusCode: number, data: Json): ServiceError;
 }
 
 const VALIDATION_PROMPT = 'Reply with OK.';
@@ -57,23 +52,6 @@ const createOpenAiError = (
 
 const findOpenAiError = ({ error }: Json): ServiceError | undefined =>
   isRecord(error) ? createOpenAiError(error, 'API request failed') : undefined;
-
-const createOpenAiHttpError = (
-  statusCode: number,
-  data: Json,
-): ServiceError => {
-  const error = isRecord(data.error) ? data.error : data;
-  const message = [data.error, error.message].find(
-    (text) => typeof text === 'string',
-  );
-  return {
-    type: isOpenAiAuthError(error)
-      ? 'secretKey'
-      : errorTypeForStatus(statusCode),
-    message: message ?? `HTTP ${statusCode}`,
-    addition: JSON.stringify(data),
-  };
-};
 
 const findResponsesError = (data: Json): ServiceError | undefined => {
   const defaultMessage = 'Responses API request failed';
@@ -112,7 +90,7 @@ const responses: Protocol = {
   readStreamText: ({ type, delta }) =>
     type === 'response.output_text.delta' ? asString(delta) : '',
   isStreamEnd: (event) =>
-    event.type === 'response.completed' &&
+    getPath(event, 'type') === 'response.completed' &&
     getPath(event, 'response', 'status') === 'completed',
   findResponseError: findResponsesError,
   readText: (data) => {
@@ -128,14 +106,30 @@ const responses: Protocol = {
       .map((content) => content.text || '')
       .join('');
   },
-  createHttpError: createOpenAiHttpError,
 };
 
-const findTruncation = (data: Json): ServiceError | undefined => {
-  const reason = getPath(data, 'choices', '0', 'finish_reason');
-  return reason === 'length' || reason === 'content_filter'
-    ? createUnfinishedError(reason)
-    : undefined;
+// OpenAI documents two reasons; DeepSeek, GLM, and Mistral add their own. An
+// unknown reason passes, because failing would discard a complete translation.
+const UNFINISHED_REASONS = [
+  'aborted',
+  'content_filter',
+  'error',
+  'insufficient_system_resource',
+  'length',
+  'model_context_window_exceeded',
+  'model_length',
+  'network_error',
+  'sensitive',
+];
+
+const findChatError = (data: Json): ServiceError | undefined => {
+  const reason = asString(getPath(data, 'choices', '0', 'finish_reason'));
+  return (
+    findOpenAiError(data) ??
+    (UNFINISHED_REASONS.includes(reason)
+      ? createUnfinishedError(reason)
+      : undefined)
+  );
 };
 
 // Keeps MiniMax reasoning out of the translated text.
@@ -167,13 +161,16 @@ const chatCompletions: Protocol = {
       ...(reasoning.thinking ? { max_completion_tokens: 8 } : {}),
     };
   },
-  findStreamError: (event) => findTruncation(event) ?? findOpenAiError(event),
+  findStreamError: findChatError,
   readStreamText: (event) =>
     getPath(event, 'choices', '0', 'delta', 'content') as string | null,
-  findResponseError: findTruncation,
+  // Either marker is enough, because compatible services may omit one.
+  isStreamEnd: (event) =>
+    event === '[DONE]' ||
+    Boolean(getPath(event, 'choices', '0', 'finish_reason')),
+  findResponseError: findChatError,
   readText: (data) =>
     asString(getPath(data, 'choices', '0', 'message', 'content')),
-  createHttpError: createOpenAiHttpError,
 };
 
 const createAnthropicError = (value: unknown): ServiceError => {
@@ -227,7 +224,7 @@ const messages: Protocol = {
       ? asString(text)
       : '';
   },
-  isStreamEnd: (event) => event.type === 'message_stop',
+  isStreamEnd: (event) => getPath(event, 'type') === 'message_stop',
   findResponseError: (data) => findAnthropicStop(data.stop_reason),
   readText: (data) => {
     const blocks = Array.isArray(data.content) ? data.content : [];
@@ -237,17 +234,9 @@ const messages: Protocol = {
       .map((block) => asString(block.text))
       .join('');
   },
-  createHttpError: (statusCode, data) =>
-    data.type === 'error'
-      ? createAnthropicError(data.error)
-      : {
-          type: errorTypeForStatus(statusCode),
-          message: `HTTP ${statusCode}`,
-          addition: JSON.stringify(data),
-        },
 };
 
-const getGeminiFinishReason = (data: Json): unknown =>
+const getGeminiFinishReason = (data: unknown): unknown =>
   getPath(data, 'candidates', '0', 'finishReason');
 
 const findGeminiError = (data: Json): ServiceError | undefined => {
@@ -306,12 +295,6 @@ const generateContent: Protocol = {
   isStreamEnd: (event) => getGeminiFinishReason(event) === 'STOP',
   findResponseError: findGeminiError,
   readText: readGeminiText,
-  createHttpError: (statusCode, data) =>
-    findGeminiError(data) ?? {
-      type: statusCode === 401 ? 'secretKey' : 'api',
-      message: `Gemini API returned HTTP ${statusCode}`,
-      addition: JSON.stringify(data),
-    },
 };
 
 export const PROTOCOLS: Record<ApiProtocol, Protocol> = {

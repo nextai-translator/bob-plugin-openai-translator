@@ -53,6 +53,3 @@ export const createApiError = (message: string): ServiceError => ({
 
 export const createUnfinishedError = (reason: string): ServiceError =>
   createApiError(`API 响应未完成：${reason}`);
-
-export const errorTypeForStatus = (statusCode: number): 'api' | 'secretKey' =>
-  statusCode === 401 || statusCode === 403 ? 'secretKey' : 'api';

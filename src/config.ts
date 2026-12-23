@@ -109,7 +109,9 @@ const isAzureEndpoint = (endpoint: string): boolean =>
   ) || /^[^?]*\/openai\/deployments\//i.test(endpoint);
 
 const isMiniMaxEndpoint = (endpoint: string): boolean =>
-  /^https?:\/\/api\.(?:minimax\.io|minimaxi\.com)(?::\d+)?\//i.test(endpoint);
+  /^https?:\/\/api(?:(?:-us)?\.minimax\.io|\.minimaxi\.com)(?::\d+)?\//i.test(
+    endpoint,
+  );
 
 const detectProvider = (
   endpoint: string,

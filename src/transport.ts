@@ -1,7 +1,7 @@
 import type { HttpResponse, ServiceError } from '@bob-translate/types';
 import { createParser } from 'eventsource-parser';
 import { DOCUMENTATION_URLS, type PluginConfig } from './config';
-import { createApiError, errorTypeForStatus, toServiceError } from './error';
+import { createApiError, toServiceError } from './error';
 import { asRecord, type Json } from './json';
 import { PROTOCOLS } from './protocols';
 
@@ -45,17 +45,50 @@ const receive = async (
   }
 };
 
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
+
+const createHttpError = (
+  { protocol }: PluginConfig,
+  statusCode: number,
+  body: unknown,
+): ServiceError => {
+  const data = asRecord(typeof body === 'string' ? parseJson(body) : body);
+  const providerMessage = [
+    data.error,
+    asRecord(data.error).message,
+    data.message,
+  ].find((text) => text && typeof text === 'string') as string | undefined;
+  const preview = (typeof body === 'string' ? body : JSON.stringify(body) || '')
+    .slice(0, ERROR_PREVIEW_LENGTH)
+    .replace(/\s+/g, ' ')
+    .trim();
+  const isReadable = preview && !preview.startsWith('<');
+  return {
+    type: 'api',
+    ...PROTOCOLS[protocol].findStreamError(data),
+    ...((statusCode === 401 || statusCode === 403) && { type: 'secretKey' }),
+    message:
+      providerMessage ??
+      (isReadable ? `HTTP ${statusCode}: ${preview}` : `HTTP ${statusCode}`),
+  };
+};
+
 export const requestData = async (
   config: PluginConfig,
   request: HttpRequest,
 ): Promise<Json> => {
   const response = await receive(config, () => $http.request(request));
   const { statusCode } = response.response;
-  const data = asRecord(response.data);
   if (statusCode >= 400) {
-    throw PROTOCOLS[config.protocol].createHttpError(statusCode, data);
+    throw createHttpError(config, statusCode, response.data);
   }
-  return data;
+  return asRecord(response.data);
 };
 
 export const requestText = async (
@@ -89,22 +122,26 @@ export const streamText = async (
   let ended = false;
   let closed = false;
   let streamError: ServiceError | undefined;
-  let providerError: ServiceError | undefined;
+  let errorEvent: Json | undefined;
 
   const failParsing = (addition: string) => {
     streamError = { ...createApiError('流式响应格式无效'), addition };
   };
   const handleEvent = (data: string) => {
-    if (!data || data === '[DONE]') return;
+    if (!data) return;
+    if (data === '[DONE]') {
+      ended ||= isStreamEnd(data);
+      return;
+    }
     try {
       const event = JSON.parse(data);
       const error = findStreamError(event);
       if (error) {
-        providerError = error;
+        errorEvent = event;
         streamError = error;
         return;
       }
-      if (isStreamEnd?.(event)) ended = true;
+      ended ||= isStreamEnd(event);
 
       const delta = readStreamText(event);
       if (!delta) return;
@@ -146,37 +183,18 @@ export const streamText = async (
       }),
   );
 
-  // Bob can deliver a plain JSON error body through streamHandler while omitting it from handler.
-  if (
-    !streamError &&
-    body.length <= MAX_BODY_LENGTH &&
-    body.trimStart().startsWith('{')
-  ) {
-    try {
-      providerError = findStreamError(JSON.parse(body));
-      streamError = providerError;
-    } catch {
-      // The body is not one JSON document, so the status and stream decide.
-    }
-  }
-
+  // Bob delivers an error body only through streamHandler, usually as plain
+  // JSON, which the SSE parser ignores.
   const { statusCode } = response;
   if (statusCode >= 400) {
-    const preview = body
-      .slice(0, ERROR_PREVIEW_LENGTH)
-      .replace(/\s+/g, ' ')
-      .trim();
-    throw (
-      providerError ?? {
-        type: errorTypeForStatus(statusCode),
-        message:
-          preview && !preview.startsWith('<')
-            ? `HTTP ${statusCode}: ${preview}`
-            : `HTTP ${statusCode}`,
-      }
-    );
+    throw createHttpError(config, statusCode, errorEvent ?? body);
   }
   if (streamError) throw streamError;
-  if (isStreamEnd && !ended) throw createApiError('API 流式响应未正常完成');
+  if (!ended) {
+    throw (
+      findStreamError(asRecord(parseJson(body))) ??
+      createApiError('API 流式响应未正常完成')
+    );
+  }
   return text;
 };
