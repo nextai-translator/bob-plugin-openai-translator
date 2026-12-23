@@ -19,6 +19,7 @@ When evidence does not settle a user-facing behavior, present the tradeoff to th
 - Call gateways, proxies, and services that expose `/responses` or `/chat/completions` "OpenAI 兼容 API". Name a service in the manual only when its configuration is a useful example or differs.
 - Ask the maintainer whether a change to saved settings needs a migration; do not infer it from the version.
 - Write `public/info.json` in Chinese, keeping common technical names in English. Describe what the user can do, leave out what Bob already displays, omit trailing sentence punctuation, and link to the exact manual heading.
+- Write the plugin's own error messages in Chinese whatever the target language, and say what happened and what to do. Show a service's own message unchanged.
 
 ## Prompts
 

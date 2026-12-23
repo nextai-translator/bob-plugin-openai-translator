@@ -1,7 +1,7 @@
 import type { HttpResponse, ServiceError } from '@bob-translate/types';
 import { createParser } from 'eventsource-parser';
 import { DOCUMENTATION_URLS, type PluginConfig } from './config';
-import { createApiError, toServiceError } from './error';
+import { createApiError, NO_TEXT, toServiceError } from './error';
 import { asRecord, type Json } from './json';
 import { PROTOCOLS } from './protocols';
 
@@ -95,7 +95,7 @@ export const requestText = async (
   config: PluginConfig,
   request: HttpRequest,
 ): Promise<string> => {
-  const { findResponseError, name, readText } = PROTOCOLS[config.protocol];
+  const { findResponseError, readText } = PROTOCOLS[config.protocol];
   const data = await requestData(config, request);
   const error = findResponseError(data);
   if (error) throw error;
@@ -106,7 +106,7 @@ export const requestText = async (
   } catch {
     // The response does not have the API's shape.
   }
-  if (!text) throw createApiError(`${name} returned no text`);
+  if (!text) throw createApiError(NO_TEXT);
   return text;
 };
 
@@ -136,7 +136,10 @@ export const streamText = async (
   let errorEvent: Json | undefined;
 
   const failParsing = (addition: string) => {
-    streamError = { ...createApiError('流式响应格式无效'), addition };
+    streamError = {
+      ...createApiError('服务返回的数据无法读取，译文可能不完整，请重试'),
+      addition,
+    };
   };
   const handleEvent = (data: string) => {
     if (!data) return;

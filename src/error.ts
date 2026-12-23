@@ -46,6 +46,9 @@ export const toProviderError = (
   ...toServiceError(error),
 });
 
+export const REQUEST_FAILED = 'API 请求失败';
+export const NO_TEXT = '服务没有返回可读取的文字，请重试';
+
 export const createApiError = (message: string): ServiceError => ({
   type: 'api',
   message,

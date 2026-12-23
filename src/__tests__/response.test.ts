@@ -144,7 +144,7 @@ describe('regular response', () => {
       },
       'API 响应未完成：MAX_TOKENS',
     ],
-    [RESPONSES, responsesText('  '), 'API 未返回译文'],
+    [RESPONSES, responsesText('  '), '服务没有返回可读取的文字，请重试'],
     [
       RESPONSES,
       {
@@ -153,9 +153,9 @@ describe('regular response', () => {
           { type: 'message', content: {} },
         ],
       },
-      'Responses API returned no text',
+      '服务没有返回可读取的文字，请重试',
     ],
-    [RESPONSES, null, 'Responses API returned no text'],
+    [RESPONSES, null, '服务没有返回可读取的文字，请重试'],
   ])('fails for %p with %p', async (options, data, message) => {
     expect(await getCompletion(options, { data })).toMatchObject({
       error: { type: 'api', message },

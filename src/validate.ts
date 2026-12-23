@@ -9,9 +9,9 @@ import {
   requestText,
 } from './transport';
 
-const requireArray = (value: unknown, apiName: string): void => {
+const requireArray = (value: unknown): void => {
   if (Array.isArray(value)) return;
-  throw createApiError(`${apiName} returned an unexpected response`);
+  throw createApiError('服务返回的内容无法识别');
 };
 
 const checkConnection = async (config: PluginConfig): Promise<void> => {
@@ -21,11 +21,11 @@ const checkConnection = async (config: PluginConfig): Promise<void> => {
 
   if (config.provider === 'openai') {
     const { data } = await listModels('https://api.openai.com/v1/models');
-    return requireArray(data, 'Models API');
+    return requireArray(data);
   }
   if (config.endpoint === OFFICIAL_GEMINI_ENDPOINT) {
     const { models } = await listModels(config.endpoint);
-    return requireArray(models, 'Gemini Models API');
+    return requireArray(models);
   }
 
   const body = createValidationBody(config);
@@ -33,7 +33,7 @@ const checkConnection = async (config: PluginConfig): Promise<void> => {
   if (config.protocol === '/messages') {
     // Default thinking can spend the whole validation budget before any text.
     const { content, type } = await requestData(config, request);
-    return requireArray(type === 'message' && content, 'Messages API');
+    return requireArray(type === 'message' && content);
   }
   await requestText(config, request);
 };

@@ -127,7 +127,7 @@ describe('streaming response', () => {
     ]);
     expect(streamed).toEqual([textResult('你')]);
     expect(completion).toMatchObject({
-      error: { message: '流式响应格式无效' },
+      error: { message: '服务返回的数据无法读取，译文可能不完整，请重试' },
     });
   });
 
@@ -269,7 +269,11 @@ describe('streaming response', () => {
   ])('rejects a malformed stream %#', async (text, addition) => {
     const { completion } = await run(CHAT, [sse(chatDelta('a')), text]);
     expect(completion).toMatchObject({
-      error: { type: 'api', message: '流式响应格式无效', addition },
+      error: {
+        type: 'api',
+        message: '服务返回的数据无法读取，译文可能不完整，请重试',
+        addition,
+      },
     });
   });
 });

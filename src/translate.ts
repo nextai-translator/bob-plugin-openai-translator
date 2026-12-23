@@ -1,6 +1,6 @@
 import type { TextTranslateQuery } from '@bob-translate/types';
 import type { PluginConfig } from './config';
-import { createApiError, toProviderError } from './error';
+import { createApiError, NO_TEXT, toProviderError } from './error';
 import { createPrompts } from './prompt';
 import { PROTOCOLS } from './protocols';
 import { getLowestReasoning } from './reasoning';
@@ -39,7 +39,7 @@ export const translateText = async (
         })
       : await requestText(config, request);
     const text = readReply(reply, true);
-    if (!text.trim()) throw createApiError('API 未返回译文');
+    if (!text.trim()) throw createApiError(NO_TEXT);
     return { result: createTranslateResult(query, text) };
   } catch (error) {
     return { error: toProviderError(config, error) };
