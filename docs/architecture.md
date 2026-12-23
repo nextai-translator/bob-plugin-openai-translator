@@ -19,7 +19,7 @@ $option
 
 - `src/main.ts` is the Bob entry point.
 - `src/config.ts` parses and freezes one configuration object, derives the provider, and rejects invalid complete API URLs.
-- `src/utils/model-capabilities.ts` owns the curated model catalog and model-specific reasoning mappings.
+- `src/utils/model-capabilities.ts` owns the default model and the model-specific reasoning mappings.
 - `src/adapter/*.ts` owns provider URL, authentication, wire request, wire response, validation, and stream event shapes.
 - `src/adapter/base.ts` owns cancellation, network lifecycle, and stream completion.
 - `src/utils/sse.ts` owns bounded SSE parsing independently of provider capability rules.
@@ -71,20 +71,6 @@ Default always omits the provider control.
 
 Only model IDs with a current provider contract receive a control. The Anthropic and Gemini adapters ignore a `vendor/` namespace before the ID, because a gateway that speaks the native format serves the same model; OpenAI-compatible gateways define their own reasoning parameters, so their IDs must match exactly.
 
-| Model ID | Disable |
-| --- | --- |
-| `claude-fable-5-2`, `claude-opus-5-5` | effort `low` |
-| `claude-haiku-5-5` | thinking `disabled` |
-| `claude-sonnet-5-5` | thinking `between_tools` |
-| `gemini-3-flash-preview`, `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`, `gemini-3.6-flash` | thinking level `minimal` |
-| `gemini-3.1-pro-preview`, `gemini-3.8-flash`, `gemini-4-argon`, `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-4-neon` | thinking level `low` |
-| `gpt-5` | effort `minimal` |
-| `gpt-5.3-codex`, `gpt-6.2-astra`, `gpt-6.2-sol` | effort `low` |
-| `gpt-5.4-mini`, `gpt-5.6`, `gpt-5.6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-6-luna`, `gpt-6.1-terra` | effort `none` |
-| `MiniMax-M3` | thinking `disabled` |
-| `MiniMax-M3.1-Flash` | effort `low` |
-| Any other ID | omitted |
-
 The curated menu lists two models per provider: the most efficient current model and the next tier above it.
 
 Request codecs translate the normalized result into `reasoning`, `reasoning_effort`, `thinkingConfig`, `thinking`, or `output_config`. Capability code does not construct transport payloads.
@@ -96,15 +82,6 @@ MiniMax validation disables thinking and limits output for M3. A model that cann
 Anthropic Messages requires `max_tokens`, and thinking spends from the same budget, so the adapter sends one fixed cap below every current model's output limit. A response whose stop reason is anything other than `end_turn` or `stop_sequence` is an error rather than a partial translation, and a stream must end with `message_stop`. A Gemini stream must end with a `STOP` finish reason. Chat Completions (`length`, `content_filter`) and Gemini (any finish reason other than `STOP`) responses are checked the same way. Validation accepts any `message` object because default thinking can use the whole validation budget before text appears.
 
 Gemini uses stateless `generateContent` and `streamGenerateContent` requests because each Bob translation is one independent generation. The Interactions API's stateful and agentic lifecycle is not needed here.
-
-To add a curated model:
-
-1. Add its ID and provider to `MODEL_CATALOG` in sorted order.
-2. Add an exact capability entry only when current provider documentation verifies its parameter contract.
-3. Add the same menu entry to `public/info.json`.
-4. Add or update capability, provider-body, and metadata tests.
-
-The metadata test fails if the menu and runtime catalog differ.
 
 ## Transport invariants
 

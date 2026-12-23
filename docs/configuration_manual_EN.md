@@ -18,17 +18,6 @@ A key is sent only to the resolved API URL. The plugin does not log keys or requ
 
 ## Model
 
-The default model is `gpt-6-luna`. Built-in models are:
-
-- `claude-haiku-5-5`
-- `claude-sonnet-5-5`
-- `gemini-3.5-flash-lite`
-- `gemini-4-hydrogen`
-- `gpt-6-luna`
-- `gpt-6.1-terra`
-- `MiniMax-M3`
-- `MiniMax-M3.1-Flash`
-
 With an empty API URL, the model selects the official API:
 
 | Model | Official API |

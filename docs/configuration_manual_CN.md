@@ -18,17 +18,6 @@ Key 只会发送到最终使用的 API URL。插件不会记录 Key 或请求头
 
 ## 模型
 
-默认模型为 `gpt-6-luna`。内置模型包括：
-
-- `claude-haiku-5-5`
-- `claude-sonnet-5-5`
-- `gemini-3.5-flash-lite`
-- `gemini-4-hydrogen`
-- `gpt-6-luna`
-- `gpt-6.1-terra`
-- `MiniMax-M3`
-- `MiniMax-M3.1-Flash`
-
 API URL 留空时，插件按模型自动选择官方 API：
 
 | 模型 | 使用的官方 API |

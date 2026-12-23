@@ -229,10 +229,14 @@ describe('Anthropic codec', () => {
     expect(bodyFor('claude-sonnet-5-5').thinking).toEqual({
       type: 'between_tools',
     });
-    expect(bodyFor('claude-opus-5-5')).toMatchObject({
-      output_config: { effort: 'low' },
-    });
-    expect(bodyFor('claude-opus-5-5').thinking).toBeUndefined();
+    for (const model of [
+      'claude-opus-5-5',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6',
+    ]) {
+      expect(bodyFor(model).output_config).toEqual({ effort: 'low' });
+      expect(bodyFor(model).thinking).toBeUndefined();
+    }
     expect(bodyFor('claude-unknown').thinking).toBeUndefined();
     expect(bodyFor('claude-unknown').output_config).toBeUndefined();
   });
