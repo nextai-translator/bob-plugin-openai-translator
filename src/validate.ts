@@ -15,7 +15,7 @@ const requireArray = (value: unknown): void => {
 };
 
 const checkConnection = async (config: PluginConfig): Promise<void> => {
-  const { createValidationBody } = PROTOCOLS[config.protocol];
+  const { createValidationBody, findError } = PROTOCOLS[config.protocol];
   const listModels = (url: string) =>
     requestData(config, { method: 'GET', url, header: createHeaders(config) });
 
@@ -32,8 +32,9 @@ const checkConnection = async (config: PluginConfig): Promise<void> => {
   const request = createGenerationRequest(config, false, body);
   if (config.protocol === '/messages') {
     // Default thinking can spend the whole validation budget before any text.
-    const { content, type } = await requestData(config, request);
-    return requireArray(type === 'message' && content);
+    const data = await requestData(config, request);
+    if (data.type === 'error') throw findError(data);
+    return requireArray(data.type === 'message' && data.content);
   }
   await requestText(config, request);
 };

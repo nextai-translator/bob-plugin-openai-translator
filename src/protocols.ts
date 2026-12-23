@@ -11,11 +11,11 @@ export interface Protocol {
   createAuthHeaders(config: PluginConfig): Record<string, string>;
   createBody(config: PluginConfig, prompts: Prompts): Json;
   createValidationBody(config: PluginConfig): Json;
-  findStreamError(event: Json): ServiceError | undefined;
+  /** Accepts a stream event, a regular response, or an HTTP error body. */
+  findError(data: Json): ServiceError | undefined;
   readStreamText(event: Json): string;
   /** A stream that closes without such an event was cut off. */
   isStreamEnd(event: Json | '[DONE]'): boolean;
-  findResponseError(data: Json): ServiceError | undefined;
   readText(data: Json): string;
 }
 
@@ -78,14 +78,12 @@ const responses: Protocol = {
     input: VALIDATION_PROMPT,
     stream: false,
   }),
-  findStreamError: (event) =>
-    findOpenAiError(event) ?? findResponsesError(event),
+  findError: (data) => findOpenAiError(data) ?? findResponsesError(data),
   readStreamText: ({ type, delta }) =>
     type === 'response.output_text.delta' ? asString(delta) : '',
   isStreamEnd: (event) =>
     getPath(event, 'type') === 'response.completed' &&
     getPath(event, 'response', 'status') === 'completed',
-  findResponseError: findResponsesError,
   readText: (data) => {
     const output = (data.output || []) as Array<{
       type?: string;
@@ -153,14 +151,13 @@ const chatCompletions: Protocol = {
       ...(reasoning.thinking ? { max_completion_tokens: 8 } : {}),
     };
   },
-  findStreamError: findChatError,
+  findError: findChatError,
   readStreamText: (event) =>
     asString(getPath(event, 'choices', '0', 'delta', 'content')),
   // Either marker is enough, because compatible services may omit one.
   isStreamEnd: (event) =>
     event === '[DONE]' ||
     Boolean(getPath(event, 'choices', '0', 'finish_reason')),
-  findResponseError: findChatError,
   readText: (data) =>
     asString(getPath(data, 'choices', '0', 'message', 'content')),
 };
@@ -177,13 +174,6 @@ const createAnthropicError = (value: unknown): ServiceError => {
     ...(type && { addition: `type: ${type}` }),
   };
 };
-
-const findAnthropicStop = (reason: unknown): ServiceError | undefined =>
-  typeof reason === 'string' &&
-  reason !== 'end_turn' &&
-  reason !== 'stop_sequence'
-    ? createUnfinishedError(reason)
-    : undefined;
 
 const messages: Protocol = {
   createAuthHeaders: ({ apiKey }) => ({
@@ -203,10 +193,14 @@ const messages: Protocol = {
     max_tokens: 16,
     messages: [{ role: 'user', content: VALIDATION_PROMPT }],
   }),
-  findStreamError: (event) => {
-    if (event.type === 'error') return createAnthropicError(event.error);
-    return event.type === 'message_delta'
-      ? findAnthropicStop(getPath(event, 'delta', 'stop_reason'))
+  findError: (data) => {
+    if (data.type === 'error') return createAnthropicError(data.error);
+    const { stop_reason: reason } =
+      data.type === 'message_delta' ? asRecord(data.delta) : data;
+    return typeof reason === 'string' &&
+      reason !== 'end_turn' &&
+      reason !== 'stop_sequence'
+      ? createUnfinishedError(reason)
       : undefined;
   },
   readStreamText: (event) => {
@@ -216,7 +210,6 @@ const messages: Protocol = {
       : '';
   },
   isStreamEnd: (event) => getPath(event, 'type') === 'message_stop',
-  findResponseError: (data) => findAnthropicStop(data.stop_reason),
   readText: (data) => {
     const blocks = Array.isArray(data.content) ? data.content : [];
     return blocks
@@ -277,10 +270,9 @@ const generateContent: Protocol = {
   createValidationBody: () => ({
     contents: [{ role: 'user', parts: [{ text: VALIDATION_PROMPT }] }],
   }),
-  findStreamError: findGeminiError,
+  findError: findGeminiError,
   readStreamText: readGeminiText,
   isStreamEnd: (event) => getGeminiFinishReason(event) === 'STOP',
-  findResponseError: findGeminiError,
   readText: readGeminiText,
 };
 

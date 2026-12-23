@@ -119,6 +119,7 @@ describe('regular response', () => {
       'API 响应未完成：aborted',
     ],
     [CHAT, { error: { message: 'quota' } }, 'quota'],
+    [CLAUDE, { type: 'error', error: { message: 'busy' } }, 'busy'],
     [
       CLAUDE,
       { stop_reason: 'refusal', content: [{ type: 'text', text: 'partial' }] },

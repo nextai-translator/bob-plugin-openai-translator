@@ -130,6 +130,7 @@ describe('connection validation', () => {
     [RESPONSES, {}, 'API 返回的内容无法识别，请检查 API URL 或网络'],
     [GEMINI, {}, 'API 返回的内容无法识别，请检查 API URL 或网络'],
     [CLAUDE, {}, 'API 返回的内容无法识别，请检查 API URL 或网络'],
+    [CLAUDE, { type: 'error', error: { message: 'busy' } }, 'busy'],
     [CHAT, {}, 'API 没有返回可用的内容，请重试'],
     [
       { apiUrl: 'https://gateway.example/v1/responses' },
