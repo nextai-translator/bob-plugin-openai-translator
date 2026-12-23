@@ -2,11 +2,34 @@
 
 Read this before changing settings, providers, prompts, or releases. It records why the plugin works as it does and what was tried and rejected. The code and its tests show how; [AGENTS.md](../AGENTS.md) holds the rules that every change follows.
 
+## Scope
+
+Someone selects text in any app, reads the result in Bob's small window, and moves on, usually without checking it against the source. The plugin turns that one query into one request and one result. It keeps no state between queries and sees only the text, the two languages, and its settings.
+
+That decides which failures matter. The worst is a wrong result that looks finished, such as half a translation, another language, or an answer to the source, because nobody notices it. Next is an error whose message does not say what to fix. A visible, accurate error is an acceptable outcome.
+
+- The plugin handles what every user of a supported format can meet: a model that answers or skips the source, a reply cut short, a cancelled query, and the provider's own error text.
+- It leaves alone how well a model translates once it does the task, services that depart from the format their URL names, and inputs that only a test can construct.
+
 ## Settings
 
 Bob's option schema has only static `text` and `menu` fields. The option model compiled into Bob 1.22.0 has no conditional or grouping field either, so fields such as `dependsOn`, seen in other plugins, do nothing. The plugin derives the provider and protocol instead of adding settings that most people would have to skip.
 
 The system prompt option has no default value because of how Bob stores one. Bob saves only the first 300 characters of a default, which cut the 5.2.0 prompt off before its output rules, and it keeps the saved copy when a plugin update changes the default. Text a person types is saved whole. Saved defaults stay in Bob, so the plugin has to recognize every released default for good.
+
+## Bob's network behavior
+
+Bob's documentation does not say what a plugin receives when a streaming request fails. This was recorded in Bob 1.22.0 in December 2026 with a plugin that logged every callback:
+
+| Response | `handler` | `streamHandler` |
+| --- | --- | --- |
+| HTTP 4xx or 5xx | Status code, no `error`, no body | The whole body, JSON or not |
+| Connection reset, or a body shorter than its `Content-Length` | `error` with `message` and `debugMessage`, and status code 200 | The text received so far |
+| Chunked HTTP/1.1 body whose connection just closes | Same as a finished response | The text received so far |
+
+The last row comes from macOS, not Bob: `URLSession` reports no error for it either. Over HTTP/2 it reports a stream reset or a lost connection as an error.
+
+Bob shows only `ServiceError.message`, below any text already streamed. No title, `addition`, or `troubleshootingLink` appeared in the translation window, so the message has to be enough on its own.
 
 ## Prompts
 
@@ -40,7 +63,7 @@ Rejected:
 - `/models` is not a reliable check across compatible services, so a configured URL is validated with a small generation request. Claude validation accepts any `message`, because thinking can spend the whole validation budget before text appears.
 - MiniMax models that always think are validated without an output cap, because a small cap can end the response before any text.
 - OpenAI-compatible gateways define their own reasoning parameters, so only exact model IDs get one there. Gateways that speak the native Claude or Gemini format serve the same model under a `vendor/` prefix, which is ignored.
-- A truncated response is an error, not a partial translation. Known gap: a Chat Completions stream that closes with HTTP 200 before sending a `finish_reason` still counts as complete.
+- A truncated response is an error, not a partial translation. Known gap: a Chat Completions stream that ends without a `finish_reason` still counts as complete, because some compatible services never send one. That includes a connection dropped halfway when macOS reports no error, as described under [Bob's network behavior](#bobs-network-behavior).
 - Gemini uses `generateContent` because each translation is independent; the Interactions API adds state the plugin does not need.
 
 Rejected:
