@@ -45,12 +45,20 @@ const receive = async (
   }
 };
 
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
+
 const createHttpError = (
   { protocol }: PluginConfig,
   statusCode: number,
   body: unknown,
 ): ServiceError => {
-  const data = asRecord(body);
+  const data = asRecord(typeof body === 'string' ? parseJson(body) : body);
   const providerMessage = [
     data.error,
     asRecord(data.error).message,
@@ -69,14 +77,6 @@ const createHttpError = (
       providerMessage ??
       (isReadable ? `HTTP ${statusCode}: ${preview}` : `HTTP ${statusCode}`),
   };
-};
-
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
 };
 
 export const requestData = async (
@@ -186,10 +186,15 @@ export const streamText = async (
   // Bob delivers an error body only through streamHandler, usually as plain
   // JSON, which the SSE parser ignores.
   const { statusCode } = response;
-  const reply = errorEvent ?? parseJson(body);
-  if (statusCode >= 400) throw createHttpError(config, statusCode, reply);
-  const error = streamError ?? findStreamError(asRecord(reply));
-  if (error) throw error;
-  if (!ended) throw createApiError('API 流式响应未正常完成');
+  if (statusCode >= 400) {
+    throw createHttpError(config, statusCode, errorEvent ?? body);
+  }
+  if (streamError) throw streamError;
+  if (!ended) {
+    throw (
+      findStreamError(asRecord(parseJson(body))) ??
+      createApiError('API 流式响应未正常完成')
+    );
+  }
   return text;
 };

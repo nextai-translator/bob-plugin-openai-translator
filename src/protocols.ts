@@ -108,11 +108,24 @@ const responses: Protocol = {
   },
 };
 
-const findTruncation = (data: Json): ServiceError | undefined => {
-  const reason = getPath(data, 'choices', '0', 'finish_reason');
-  return reason === 'length' || reason === 'content_filter'
-    ? createUnfinishedError(reason)
-    : undefined;
+// DeepSeek and Mistral add their own reasons to OpenAI's two.
+const UNFINISHED_REASONS = [
+  'aborted',
+  'content_filter',
+  'error',
+  'insufficient_system_resource',
+  'length',
+  'model_length',
+];
+
+const findChatError = (data: Json): ServiceError | undefined => {
+  const reason = asString(getPath(data, 'choices', '0', 'finish_reason'));
+  return (
+    findOpenAiError(data) ??
+    (UNFINISHED_REASONS.includes(reason)
+      ? createUnfinishedError(reason)
+      : undefined)
+  );
 };
 
 // Keeps MiniMax reasoning out of the translated text.
@@ -144,14 +157,14 @@ const chatCompletions: Protocol = {
       ...(reasoning.thinking ? { max_completion_tokens: 8 } : {}),
     };
   },
-  findStreamError: (event) => findTruncation(event) ?? findOpenAiError(event),
+  findStreamError: findChatError,
   readStreamText: (event) =>
     getPath(event, 'choices', '0', 'delta', 'content') as string | null,
   // Either marker is enough, because compatible services may omit one.
   isStreamEnd: (event) =>
     event === '[DONE]' ||
     Boolean(getPath(event, 'choices', '0', 'finish_reason')),
-  findResponseError: findTruncation,
+  findResponseError: findChatError,
   readText: (data) =>
     asString(getPath(data, 'choices', '0', 'message', 'content')),
 };

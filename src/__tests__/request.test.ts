@@ -179,6 +179,7 @@ describe('translation request', () => {
 
   it.each([
     ['https://api.minimaxi.com:443/v1/chat/completions', true],
+    ['https://api-us.minimax.io/v1/chat/completions', true],
     ['https://api.minimax.io/v1/responses', undefined],
     [CHAT_URL, undefined],
   ])('splits MiniMax reasoning at %s: %p', async (apiUrl, reasoning_split) => {
@@ -242,6 +243,9 @@ describe('disabled reasoning', () => {
       if (value === 'custom') continue;
       const [base, disabled] = await getBodies({ model: value });
       expect(disabled, value).not.toEqual(base);
+      expect(JSON.stringify(disabled), value).toMatch(
+        /"(?:disabled|low|minimal|none)"/,
+      );
     }
   });
 });

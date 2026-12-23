@@ -110,6 +110,16 @@ describe('regular response', () => {
       'API 响应未完成：length',
     ],
     [
+      CHAT,
+      {
+        choices: [
+          { finish_reason: 'aborted', message: { content: 'partial' } },
+        ],
+      },
+      'API 响应未完成：aborted',
+    ],
+    [CHAT, { error: { message: 'quota' } }, 'quota'],
+    [
       CLAUDE,
       { stop_reason: 'refusal', content: [{ type: 'text', text: 'partial' }] },
       'API 响应未完成：refusal',
@@ -171,6 +181,7 @@ describe('HTTP error', () => {
       'HTTP 403: blocked by proxy',
     ],
     [CHAT, 502, '<html>Bad gateway</html>', 'api', 'HTTP 502'],
+    [CHAT, 400, '{"error":{"message":"bad"}}', 'api', 'bad'],
     [CHAT, 500, { detail: 'busy' }, 'api', 'HTTP 500: {"detail":"busy"}'],
     [CHAT, 500, undefined, 'api', 'HTTP 500'],
     [

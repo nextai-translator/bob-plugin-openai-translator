@@ -157,6 +157,16 @@ describe('streaming response', () => {
     ],
     [
       CHAT,
+      [chatDelta('partial'), chatDelta('', 'insufficient_system_resource')],
+      { type: 'api', message: 'API 响应未完成：insufficient_system_resource' },
+    ],
+    [
+      CHAT,
+      [{ ...chatDelta('', 'error'), error: { message: 'upstream failed' } }],
+      { type: 'api', message: 'upstream failed' },
+    ],
+    [
+      CHAT,
       [chatDelta('', 'content_filter')],
       { type: 'api', message: 'API 响应未完成：content_filter' },
     ],
