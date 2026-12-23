@@ -34,7 +34,7 @@ Read the [architecture notes](../docs/architecture.md) before changing configura
 | Cancellation, completion, or SSE handling | `src/adapter/base.ts`, `src/utils/sse.ts` |
 | User guidance | `README.md`, `docs/configuration_manual_*.md` |
 
-When adding a model, verify its current official API documentation, update both `MODEL_CATALOG` and the sorted menu in `public/info.json`, then add capability and request-body tests. Unknown models must not receive speculative optional parameters.
+The menu lists two models per provider: the most efficient current one and the next tier above it. To change it, edit the sorted menu in `public/info.json` and give the model its lowest reasoning setting in `src/utils/model-capabilities.ts`, taken from the provider's current API documentation. Keep the settings of models that leave the menu, because saved configurations still name them.
 
 When adding a provider, keep its URL, authentication, payload, response, error, streaming, and validation behavior in one adapter. Reuse the shared transport and keep provider selection internal unless a documented provider contract requires a different boundary.
 

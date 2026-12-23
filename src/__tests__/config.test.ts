@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import { parseOptions } from '../config';
-import { MODEL_CATALOG } from '../utils/model-capabilities';
 
 const options = (
   overrides: Partial<Record<string, string>> = {},
@@ -26,14 +25,6 @@ describe('parseOptions', () => {
     expect(config.stream).toBe(true);
     expect(Object.isFrozen(config)).toBe(true);
     expect(Object.isFrozen(config.apiKeys)).toBe(true);
-  });
-
-  it('routes every menu model to its official provider', () => {
-    for (const model of MODEL_CATALOG) {
-      expect(parseOptions(options({ model: model.id })).provider).toBe(
-        model.provider,
-      );
-    }
   });
 
   it('keeps Bearer authentication for a non-Azure /openai/v1 path', () => {

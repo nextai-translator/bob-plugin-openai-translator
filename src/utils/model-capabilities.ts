@@ -2,41 +2,6 @@ import type { ReasoningMode, ServiceProvider } from '../types';
 
 export const DEFAULT_MODEL = 'gpt-6-luna';
 
-export const MODEL_CATALOG = [
-  {
-    id: 'claude-haiku-5-5',
-    provider: 'anthropic',
-  },
-  {
-    id: 'claude-sonnet-5-5',
-    provider: 'anthropic',
-  },
-  {
-    id: 'gemini-3.5-flash-lite',
-    provider: 'gemini',
-  },
-  {
-    id: 'gemini-4-hydrogen',
-    provider: 'gemini',
-  },
-  {
-    id: 'gpt-6-luna',
-    provider: 'openai',
-  },
-  {
-    id: 'gpt-6.1-terra',
-    provider: 'openai',
-  },
-  {
-    id: 'MiniMax-M3',
-    provider: 'minimax',
-  },
-  {
-    id: 'MiniMax-M3.1-Flash',
-    provider: 'minimax',
-  },
-] as const;
-
 export type OpenAiReasoningEffort = 'low' | 'minimal' | 'none';
 
 export type GeminiThinkingLevel = 'low' | 'minimal';
@@ -56,7 +21,9 @@ const ANTHROPIC_REASONING_FLOORS = new Map<string, AnthropicReasoningFloor>([
   ['claude-fable-5-2', { effort: 'low' }],
   ['claude-haiku-5-5', { thinking: 'disabled' }],
   ['claude-opus-5-5', { effort: 'low' }],
+  ['claude-opus-5-6', { effort: 'low' }],
   ['claude-sonnet-5-5', { thinking: 'between_tools' }],
+  ['claude-sonnet-5-6', { effort: 'low' }],
 ]);
 
 const GEMINI_THINKING_FLOORS = new Map<string, GeminiThinkingLevel>([
@@ -70,6 +37,14 @@ const GEMINI_THINKING_FLOORS = new Map<string, GeminiThinkingLevel>([
   ['gemini-4-carbon', 'low'],
   ['gemini-4-hydrogen', 'low'],
   ['gemini-4-neon', 'low'],
+  ['gemini-helium', 'minimal'],
+]);
+
+const MINIMAX_REASONING_FLOORS = new Map<string, ModelControls>([
+  ['MiniMax-M3', { miniMaxThinking: 'disabled' }],
+  ['MiniMax-M3.1-Flash', { openAiReasoningEffort: 'low' }],
+  ['MiniMax-M4', { openAiReasoningEffort: 'low' }],
+  ['MiniMax-M4-Highspeed', { openAiReasoningEffort: 'low' }],
 ]);
 
 const OPENAI_REASONING_FLOORS = new Map<string, OpenAiReasoningEffort>([
@@ -84,6 +59,7 @@ const OPENAI_REASONING_FLOORS = new Map<string, OpenAiReasoningEffort>([
   ['gpt-6.1-terra', 'none'],
   ['gpt-6.2-astra', 'low'],
   ['gpt-6.2-sol', 'low'],
+  ['gpt-6.3-astra', 'low'],
 ]);
 
 // A gateway that speaks a provider's native format may namespace the same model ID.
@@ -107,10 +83,7 @@ export const resolveModelControls = (
       return level ? { geminiThinkingLevel: level } : {};
     }
     case 'minimax':
-      if (model === 'MiniMax-M3') return { miniMaxThinking: 'disabled' };
-      return model === 'MiniMax-M3.1-Flash'
-        ? { openAiReasoningEffort: 'low' }
-        : {};
+      return MINIMAX_REASONING_FLOORS.get(model) ?? {};
     case 'azure-openai':
     case 'openai':
     case 'openai-compatible': {

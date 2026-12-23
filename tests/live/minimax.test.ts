@@ -19,7 +19,7 @@ describe('MiniMax live API', () => {
             Authorization: `Bearer ${MINIMAX_API_KEY}`,
           },
           body: JSON.stringify({
-            model: 'MiniMax-M3',
+            model: 'MiniMax-M4',
             messages: [
               {
                 role: 'system',

@@ -1,20 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { MODEL_CATALOG, resolveModelControls } from '../model-capabilities';
-
-describe('model catalog', () => {
-  it('contains unique model ids', () => {
-    const ids = MODEL_CATALOG.map((model) => model.id);
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-});
+import { resolveModelControls } from '../model-capabilities';
 
 describe('resolveModelControls', () => {
   it('omits all reasoning controls in default mode', () => {
-    for (const model of MODEL_CATALOG) {
-      expect(resolveModelControls(model.provider, model.id, 'default')).toEqual(
-        {},
-      );
-    }
+    expect(resolveModelControls('openai', 'gpt-6-luna', 'default')).toEqual({});
   });
 
   it('maps GPT models to their lowest supported reasoning effort', () => {
@@ -22,6 +11,9 @@ describe('resolveModelControls', () => {
       openAiReasoningEffort: 'none',
     });
     expect(resolveModelControls('openai', 'gpt-6.2-sol', 'disable')).toEqual({
+      openAiReasoningEffort: 'low',
+    });
+    expect(resolveModelControls('openai', 'gpt-6.3-astra', 'disable')).toEqual({
       openAiReasoningEffort: 'low',
     });
   });
@@ -52,6 +44,9 @@ describe('resolveModelControls', () => {
     expect(
       resolveModelControls('gemini', 'gemini-4-hydrogen', 'disable'),
     ).toEqual({ geminiThinkingLevel: 'low' });
+    expect(resolveModelControls('gemini', 'gemini-helium', 'disable')).toEqual({
+      geminiThinkingLevel: 'minimal',
+    });
   });
 
   it('recognizes a namespaced model ID on native-format gateways only', () => {
@@ -74,8 +69,14 @@ describe('resolveModelControls', () => {
     expect(resolveModelControls('minimax', 'MiniMax-M3', 'disable')).toEqual({
       miniMaxThinking: 'disabled',
     });
-    expect(
-      resolveModelControls('minimax', 'MiniMax-M3.1-Flash', 'disable'),
-    ).toEqual({ openAiReasoningEffort: 'low' });
+    for (const model of [
+      'MiniMax-M3.1-Flash',
+      'MiniMax-M4',
+      'MiniMax-M4-Highspeed',
+    ]) {
+      expect(resolveModelControls('minimax', model, 'disable')).toEqual({
+        openAiReasoningEffort: 'low',
+      });
+    }
   });
 });
