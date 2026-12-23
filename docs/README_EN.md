@@ -31,4 +31,4 @@ See the configuration manual for [reasoning](./configuration_manual_EN.md#reason
 
 ## Development and contributions
 
-See the [contribution guide](../.github/contributing.md) for the development environment, validation commands, and submission requirements. Runtime decisions and source references are in the [architecture notes](./architecture.md).
+See the [contribution guide](../.github/contributing.md) for the development environment, validation commands, and submission requirements. The [architecture notes](./architecture.md) record design decisions and rejected alternatives.

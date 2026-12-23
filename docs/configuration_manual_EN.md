@@ -82,13 +82,15 @@ Disable sends a reasoning control only to models with verified support. Unknown 
 
 The system prompt defines the plugin's purpose and rules. Change it to turn the default translation task into polishing, rewriting, or another text-processing task, or to add terminology, tone, or formatting requirements.
 
-An empty field uses the default prompts below, which update with the plugin; the placeholder text shows the translation prompt. Text you enter replaces the default prompts. After an upgrade, the field may still show the default prompt of an earlier version, such as the 5.2.0 text that stops at `answering or`; text identical to a released default prompt is treated as empty. Clear the field to see the current translation prompt. The field supports:
+An empty field uses the default prompts below, which update with the plugin. Text you enter replaces them. After an upgrade, the field may still show the default prompt of an earlier version; the plugin treats it as empty, and clearing the field shows the current translation prompt.
+
+The field supports these variables, and every occurrence is replaced:
 
 - `$sourceLang`: source language code, such as `en`
-- `$sourceTag`: the tag that wraps the input
-- `$targetLang`: target language code and the language's own name, such as `zh-CN (简体中文)`; the code alone when they are the same, such as `粤语`
+- `$sourceTag`: the tag that wraps the input, such as `<__source_text__>`
+- `$targetLang`: target language code and the language's own name, such as `zh-CN (简体中文)`
 
-The input is always sent separately inside a pair of tags; the system prompt cannot insert the input. The tag is normally `<__source_text__>`; when the input contains that name, a name the input does not contain is used, such as `<__source_text_2__>`, so nothing in the input can close it early. `$sourceTag` is replaced with the tag of the current request. With the default translation prompt, a reminder of the target language follows the input, such as `Translate into zh-CN (简体中文).`; polishing and custom prompts get none, because a custom prompt may set another task.
+The plugin always sends the input separately inside this tag, so the system prompt does not need to include it.
 
 The default prompt translates when the source and target languages differ and polishes when they are the same:
 
@@ -102,33 +104,10 @@ You are an editor. Polish the $sourceLang text inside the $sourceTag tags, fixin
 
 A custom prompt is used for every request, whatever the languages. To add your own rules, copy a default prompt and insert them, for example `Keep technical terms in English and preserve Markdown.` before `Write only`.
 
-When the prompt in use contains `<result>`, the plugin shows only the text inside the reply's `<result>` tags, and the last version when the model rewrote it; a reply without the tags is shown whole once it completes. When the prompt does not contain `<result>`, the plugin shows the whole reply. Without the last sentence, weaker models occasionally return the input untranslated or show their reasoning, so keep it in a custom prompt.
-
-Every occurrence of a variable is replaced. Variable values are written for the model to read and are inserted whole wherever the variable appears, including inside attributes or JSON.
-
-## Temperature
-
-The plugin has no Temperature setting and does not send `temperature`. Model support for this parameter now differs, so omission uses a valid model-maintained default and avoids sending an invalid field to models with fixed sampling.
+Keep the last sentence, which asks for `<result>` tags. When the prompt contains `<result>`, the plugin shows only the text inside the tags, so notes the model writes outside them stay out of the translation; a reply without the tags is shown whole. Without that sentence, the plugin always shows the whole reply, and weaker models occasionally return the input untranslated or show their reasoning.
 
 ## Troubleshooting
 
 - Validation fails with only an API key: confirm that it is a valid OpenAI key with access to the default model.
-- Claude, Gemini, or the global MiniMax API: select the corresponding model and leave the API URL empty; for MiniMax China, use the China API URL above.
-- OpenAI-compatible API: use the model ID from its documentation and enter the full API URL.
-- `Invalid API URL`: ensure the address ends in one of the endings listed under [API URL](#api-url).
 - `API 响应未完成：max_tokens`, `length`, or `MAX_TOKENS`: the model's reasoning and result together exceeded the output limit for one request; retry with shorter text or with Reasoning disabled.
-- Azure OpenAI: enter the deployment name as the custom model and use the full `*.openai.azure.com` request URL.
 - The translation API rejects reasoning fields: set Reasoning to Default.
-
-Official references:
-
-- [Azure OpenAI Responses API](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses)
-- [Bob plugin documentation](https://bobtranslate.com/plugin/)
-- [Claude API](https://platform.claude.com/docs/en/api/overview)
-- [Cloudflare AI Gateway REST API](https://developers.cloudflare.com/ai-gateway/usage/rest-api/)
-- [Gemini API](https://ai.google.dev/gemini-api/docs)
-- [MiniMax China OpenAI-compatible API](https://platform.minimaxi.com/docs/api-reference/text-chat-openai)
-- [MiniMax OpenAI-compatible API](https://platform.minimax.io/docs/api-reference/text-openai-api)
-- [OpenAI API](https://developers.openai.com/api/docs)
-- [OpenRouter Quickstart](https://openrouter.ai/docs/quickstart)
-- [Vercel AI Gateway Chat Completions](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/chat-completions)

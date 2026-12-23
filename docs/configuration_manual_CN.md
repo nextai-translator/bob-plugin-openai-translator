@@ -82,13 +82,15 @@ Gemini 格式的地址填到 `/models` 为止，插件会补上模型和操作�
 
 系统指令决定插件的用途和规则。要把默认翻译改成润色、改写或其他文本处理任务，或者补充术语、语气、格式要求，都在这里修改。
 
-字段留空时使用下面的默认指令，它们会随插件更新；输入框里的占位文字是其中的翻译指令。填写后，填写的内容会替换默认指令。从旧版本升级后，输入框里可能仍显示当时的默认指令，例如 5.2.0 那段在 `answering or` 处中断的文字；只要内容和某个版本的默认指令完全相同，插件就按留空处理。清空输入框后会显示当前的翻译指令。字段支持：
+字段留空时使用下面的默认指令，它们会随插件更新。填写后，填写的内容会替换默认指令。从旧版本升级后，输入框里可能仍显示当时的默认指令，插件会按留空处理；清空输入框可看到当前的翻译指令。
+
+字段支持以下变量，出现多次时会全部替换：
 
 - `$sourceLang`：源语言代码，例如 `en`
-- `$sourceTag`：包住原文的标记
-- `$targetLang`：目标语言代码和该语言自己的名称，例如 `zh-CN (简体中文)`；两者相同时只有代码，例如 `粤语`
+- `$sourceTag`：包住原文的标记，例如 `<__source_text__>`
+- `$targetLang`：目标语言代码和该语言自己的名称，例如 `zh-CN (简体中文)`
 
-原文始终放在一对标记内单独发送，系统指令无法插入原文。标记通常是 `<__source_text__>`；原文里出现这个名字时，会改用原文中没有的名字，例如 `<__source_text_2__>`，所以原文里的内容不会提前结束它。`$sourceTag` 会被替换成本次请求的标记。使用默认翻译指令时，原文后面还会附上一句目标语言提醒，例如 `Translate into zh-CN (简体中文).`；润色和填写的指令不附加，因为填写的指令可能是其他任务。
+原文始终由插件放在这对标记内单独发送，不需要写进系统指令。
 
 源语言和目标语言不同时，默认指令是翻译；相同时是润色：
 
@@ -102,33 +104,10 @@ You are an editor. Polish the $sourceLang text inside the $sourceTag tags, fixin
 
 填写的指令会用于所有请求，不区分语言。要补充自己的要求时，复制一段默认指令再加入，例如在 `Write only` 之前加入 `Keep technical terms in English and preserve Markdown.`。
 
-使用中的指令包含 `<result>` 时，插件只显示回复中 `<result>` 标记内的文字，模型改写过时显示最后一版；回复里没有这个标记时，等回复完整后显示整段回复。指令不包含 `<result>` 时直接显示整段回复。去掉最后这句后，较弱的模型偶尔会原样返回原文或写出思考过程，所以自定义指令建议保留这句。
-
-同一变量出现多次时会全部替换。变量的值是写给模型看的，会整段填入变量所在的位置，包括属性或 JSON 里。
-
-## Temperature
-
-插件不提供 Temperature 配置，也不会发送 `temperature`。不同模型对该参数的支持正在分化，省略它可以使用模型维护的有效默认值，并避免向固定采样参数的模型发送无效字段。
+建议保留最后要求 `<result>` 标记的那句：指令包含 `<result>` 时，插件只显示标记内的文字，模型写在标记外的说明不会混进译文；回复里没有标记时显示整段回复。去掉这句后始终显示整段回复，较弱的模型偶尔会原样返回原文或写出思考过程。
 
 ## 排错
 
 - 只填 API Key 仍验证失败：确认它是有效的 OpenAI Key，并可访问默认模型。
-- 使用 Claude、Gemini 或 MiniMax 全球 API：选择对应模型，不要填写 API URL；MiniMax 中国区使用上面的中国区地址。
-- 使用 OpenAI 兼容 API：确认模型 ID 与服务文档一致，并填写完整 API URL。
-- `API URL 格式不正确`：检查地址是否以 [API URL](#api-url) 中列出的结尾之一结束。
 - `API 响应未完成：max_tokens`、`length` 或 `MAX_TOKENS`：模型的推理和译文合计超过了单次输出上限，缩短原文或将「推理」设为关闭后重试。
-- Azure OpenAI：自定义模型填写部署名，API URL 使用 `*.openai.azure.com` 的完整请求地址。
 - 翻译接口不支持推理参数：将「推理」改为「默认」。
-
-官方参考：
-
-- [Azure OpenAI Responses API](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses)
-- [Bob 插件文档](https://bobtranslate.com/plugin/)
-- [Claude API](https://platform.claude.com/docs/en/api/overview)
-- [Cloudflare AI Gateway REST API](https://developers.cloudflare.com/ai-gateway/usage/rest-api/)
-- [Gemini API](https://ai.google.dev/gemini-api/docs)
-- [MiniMax OpenAI-compatible API](https://platform.minimax.io/docs/api-reference/text-openai-api)
-- [MiniMax 中国区 OpenAI-compatible API](https://platform.minimaxi.com/docs/api-reference/text-chat-openai)
-- [OpenAI API](https://developers.openai.com/api/docs)
-- [OpenRouter Quickstart](https://openrouter.ai/docs/quickstart)
-- [Vercel AI Gateway Chat Completions](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/chat-completions)
