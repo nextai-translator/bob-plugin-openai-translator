@@ -127,7 +127,7 @@ describe('streaming response', () => {
     ]);
     expect(streamed).toEqual([textResult('你')]);
     expect(completion).toMatchObject({
-      error: { message: '服务返回的数据无法读取，译文可能不完整，请重试' },
+      error: { message: 'API 返回的数据无法读取，译文可能不完整，请重试' },
     });
   });
 
@@ -271,7 +271,7 @@ describe('streaming response', () => {
     expect(completion).toMatchObject({
       error: {
         type: 'api',
-        message: '服务返回的数据无法读取，译文可能不完整，请重试',
+        message: 'API 返回的数据无法读取，译文可能不完整，请重试',
         addition,
       },
     });

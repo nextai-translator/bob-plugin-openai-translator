@@ -11,7 +11,7 @@ import {
 
 const requireArray = (value: unknown): void => {
   if (Array.isArray(value)) return;
-  throw createApiError('服务返回的内容无法识别');
+  throw createApiError('API 返回的内容无法识别，请检查 API URL 或网络');
 };
 
 const checkConnection = async (config: PluginConfig): Promise<void> => {
