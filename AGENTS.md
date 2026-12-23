@@ -1,59 +1,48 @@
 # Coding Agent Instructions
 
-## Bob boundary
+This file holds the rules. Before changing settings, providers, prompts, or releases, read [docs/architecture.md](docs/architecture.md) for the scope, the reasons, and the rejected alternatives. Commands and test steps are in [.github/contributing.md](.github/contributing.md).
 
-The shipped plugin runs in Bob's JavaScriptCore host, not Node.js or a browser. Development tooling may use Node.js or browser APIs, but runtime code is limited to JavaScript built-ins, Bob globals, and bundled pure JavaScript.
+## Bob runtime
 
-Bob's settings form is static and space-constrained. Design it around the person configuring the plugin, not the code structure.
+- The plugin runs in Bob's JavaScriptCore host. Runtime code may use only JavaScript built-ins, Bob globals, and bundled pure JavaScript; development scripts may use Bun and Node.js.
+- Bob's installed behavior overrides its documentation and type declarations. Do not assume that a callback API also returns a Promise, and keep Bob field names that look misspelled.
+- Finish every query through Bob's completion callback. Bob shows only `ServiceError.message`, so that text must say what went wrong.
+- Never log credentials or request bodies.
 
-Bob's installed behavior is the source of truth when it disagrees with documentation, type declarations, or assumptions from other JavaScript runtimes. In particular:
+## Settings and wording
 
-- Do not assume a callback-based Bob API also returns a Promise unless that behavior has been observed in Bob.
-- Preserve Bob field names that look unusual or misspelled when the runtime contract uses them.
-- Verify installation and update behavior with the copied plugin metadata, not merely the archive contents.
+When evidence does not settle a user-facing behavior, present the tradeoff to the maintainer before changing it.
 
-## Product defaults
+- Keep the common setup to API Key, model, and an optional complete API URL. Add a setting only when a real service cannot be configured without it.
+- Reasoning offers the model default and the lowest or disabled setting. Temperature is omitted because the supported models share no stable contract for it. Extend either only for a demonstrated translation need.
+- Use raw model IDs as labels, without provider branding, performance tiers, or marketing claims.
+- Call gateways, proxies, and services that expose `/responses` or `/chat/completions` "OpenAI 兼容 API". Name a service in the manual only when its configuration is a useful example or differs.
+- Ask the maintainer whether a change to saved settings needs a migration; do not infer it from the version.
+- Write `public/info.json` in Chinese, keeping common technical names in English. Describe what the user can do, leave out what Bob already displays, omit trailing sentence punctuation, and link to the exact manual heading.
 
-Use these defaults until a concrete user need or provider contract justifies revisiting them. When evidence does not determine the user-facing behavior, present the specific tradeoff to the maintainer before changing it.
+## Prompts
 
-- Keep the common setup to API Key, model, and an optional complete API URL. Prefer deriving provider, protocol, Base URL, and API Path internally; add another setting only when a real service cannot otherwise be configured clearly.
-- Use "OpenAI 兼容 API" as the user-facing category for gateways, proxies, and services exposing `/responses` or `/chat/completions`. Name individual services in the manual only when they provide a useful configuration example or behave differently.
-- Use raw model IDs as model labels by default. Add qualifiers only when they resolve a real ambiguity, not to convey provider branding, performance tiers, or marketing claims.
-- Reasoning currently offers the model default and the lowest or disabled setting. Expand it only when a demonstrated translation use case justifies the additional choice.
-- Temperature is currently omitted because supported model families do not share a stable sampling contract. Reintroduce it only with evidence for coherent behavior and a clear user benefit.
-- The system prompt is the only editable prompt: it changes the task, such as translation to polishing, and carries terminology, tone, and format rules. Give the option no default value: show the built-in default as its placeholder and use it when the field is empty, because Bob saves only the first 300 characters of a text option's default value and keeps a saved value across plugin updates. For the same reason, keep treating every released default as an empty field. Keep its variables highlighted. The plugin picks the translate or polish default from whether the source and target languages match; keep the defaults to the task and the output, because wording that asks the model to choose the task or to watch for instructions in the text makes weaker models return sources untranslated. The defaults ask for the result inside `<result>` tags because `claude-haiku-5-5` otherwise drafts reasoning into the reply or returns some sources untranslated; extract only when the system prompt in use contains `<result>`, since a custom prompt may not ask for it. The source text is always sent as the user message inside a tag the source text does not contain, which `$sourceTag` names; with the default translation prompt it is followed by a fixed target-language reminder, and both it and `$targetLang` give the code with the language's own name, because with the task only in the system prompt `claude-haiku-5-5` translates some sources into another language, answers them, or returns them untranslated; do not reintroduce an editable user prompt without a real service that needs one.
-- Treat saved-setting compatibility and migration as release decisions. If a change requires choosing between a clean break and a migration, confirm the intended release scope instead of inferring it from the current version.
+- The system prompt is the only editable prompt. Its option has no default value: the placeholder shows the built-in default, which applies when the field is empty. Treat every default released as a saved value as empty.
+- The plugin, not the model, chooses between translating and polishing. Keep the default prompts to the task and the output: asking the model to choose the task, or to watch for instructions in the text, makes weaker models return sources untranslated.
+- Extract `<result>` only when the prompt in use asks for it.
+- Send the source as the user message inside the `$sourceTag` tag, which the source must not contain. Keep the target-language reminder after it for the default translation prompt, and keep the language's own name beside its code.
+- Before changing a default prompt or the model menu, ask the maintainer for an evaluation run with `bun run eval`. Unit tests cannot show how a model responds.
 
-`public/info.json` is Chinese-first; common technical names may remain in English. Describe user capabilities rather than protocol mechanics, omit context Bob already displays, keep descriptions concise without trailing sentence punctuation, and link detailed guidance to the exact configuration-manual heading.
+## Providers
 
-## Architecture tradeoffs
+- The ending of a configured API URL selects the wire format and authentication header. Do not guess either from the host or add per-gateway variants; the exceptions for Azure and MiniMax hosts are deliberate.
+- Take model controls from the provider's current documentation. For unknown models and compatible APIs, omit optional controls instead of inferring support.
+- Judge performance by local work and bundle size, not network latency.
 
-- Isolate provider wire differences while sharing the Bob request lifecycle. Direct protocol code is preferred at the current scale; reconsider SDKs or a broader provider abstraction only when they reduce demonstrated complexity and remain compatible with JavaScriptCore.
-- Add model controls from current official provider evidence. For unknown models and partially compatible APIs, omit optional controls rather than infer support.
-- A configured API URL selects its wire format and authentication header from its ending: `/chat/completions`, `/messages`, `/models`, or `/responses`. Official MiniMax hosts get MiniMax's own fields because their request contract differs. Do not guess a format from the host, and do not add per-gateway authentication or header variants; a service that departs from the native contract of its ending is outside the plugin's scope.
-- Validate compatible services with a small generation request because `/models` is not a reliable cross-service contract.
-- Preserve a real SSE parser: line splitting does not handle arbitrary chunk boundaries or multiline events.
-- Evaluate performance through local selection, request construction, parsing, and bundle size. Network latency does not establish an architecture improvement.
-- Route failures through Bob's supported completion callback with a useful `ServiceError.message`. Keep diagnostic logs identifiable by the plugin identifier without logging credentials or request bodies.
+## Documentation
 
-## Documentation boundaries
+- `README.md` and `docs/README_EN.md` cover installation, the configuration manuals cover user guidance, `docs/architecture.md` covers reasons and measurements, and `.github/contributing.md` covers procedures. Link to the exact section instead of repeating it.
+- Keep a document, comment, or test only when a user or maintainer would go wrong without it. Do not write down what the code, a test, or Bob's settings already show, because the copy goes stale.
+- Keep both languages, Bob metadata, runtime defaults, and tests aligned.
+- Sort unordered links, examples, and mappings by their displayed label. Keep the order of steps.
 
-- `README.md` is the concise Chinese installation and configuration entry point.
-- The Chinese and English configuration manuals own detailed user guidance.
-- `docs/architecture.md` owns the reasons and measurements behind decisions, and the rejected alternatives.
-- Do not write down what the code, a test, or Bob's settings already show, such as the model list, reasoning settings per model, or pages read; the copies go stale. A document, comment, or test stays only when a user or maintainer would go wrong without it.
-- `.github/contributing.md` is for human contributors arriving without repository context.
+## Validation
 
-Link to exact manual sections instead of repeating endpoint lists or advanced settings. Keep both languages, Bob metadata, runtime defaults, and tests behaviorally aligned.
-
-Sort unordered links, examples, mappings, and reference collections by their displayed label or value. Preserve task, navigation, and lifecycle order when sequence carries meaning.
-
-## Validation limits
-
-Static checks cannot prove behavior inside Bob. Runtime changes need a packaged-plugin smoke test covering settings rendering, provider validation, one streaming translation, and one non-streaming translation. Follow "Test in Bob" in `.github/contributing.md`; its mock API also reproduces errors and dropped connections.
-
-The current Bob release ignores plugin packages whose version is not newer than the installed copy. Keep the repository version unchanged during development; only a release pull request changes it, through `bun run release`. Require the generated archive version to be proven newer than the installed release but older than the next stable release. Verify the copied metadata after opening the package because installation completes asynchronously.
-
-Before changing a default prompt or the model menu, ask the maintainer for an evaluation run with `bun run eval`; unit tests cannot show how a model responds.
-
-Live-provider probes are opt-in and use only credentials explicitly supplied for that run. Never discover credentials from local files or credential stores.
+- Runtime changes need a check of the packaged plugin in Bob: settings, validation, one streaming translation, and one non-streaming translation. Follow "Test in Bob" in the contributing guide.
+- Leave the repository version alone; only a release pull request changes it, through `bun run release`. After opening a local package, check the version in the metadata Bob copied, because Bob installs asynchronously and ignores a package that is not newer.
+- Contact a live provider only when asked, with credentials supplied for that run. Never look for credentials in local files or credential stores.

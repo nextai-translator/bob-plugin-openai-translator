@@ -23,19 +23,7 @@ Bob runs the built plugin in JavaScriptCore, not Node.js or a browser. Runtime c
 
 Read the [architecture notes](../docs/architecture.md) before changing settings, providers, prompts, or releases. They record the reasons and rejected alternatives that the code does not show.
 
-## Find the owning code
-
-| Change | Start here |
-| --- | --- |
-| Settings shown in Bob | `public/info.json`, `src/config.ts` |
-| Built-in models | `public/info.json` |
-| API URL, official endpoint, and provider selection | `src/config.ts` |
-| Reasoning settings | `src/reasoning.ts` |
-| Prompt behavior | `src/prompt.ts`, `src/result.ts` |
-| Provider request or response format | `src/protocols.ts` |
-| Connection validation | `src/validate.ts` |
-| Cancellation, completion, or SSE handling | `src/main.ts`, `src/translate.ts`, `src/transport.ts` |
-| User guidance | `README.md`, `docs/configuration_manual_*.md` |
+## Change models or providers
 
 The menu lists two models per provider: the most efficient current one and the next tier above it. To change it, edit the sorted menu in `public/info.json` and give the model its lowest reasoning setting in `src/reasoning.ts`, taken from the provider's current API documentation. Keep the settings of models that leave the menu, because saved configurations still name them. Start from these pages:
 
