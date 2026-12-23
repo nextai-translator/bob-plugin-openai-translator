@@ -64,9 +64,34 @@ For runtime changes, create a fresh local package:
 bun run package
 ```
 
-This command builds the plugin, checks Bob runtime compatibility, and creates `dist/openai-translator-dev.bobplugin`. Its generated version extends the repository version only inside the archive, so repeated local builds can be installed without consuming the next stable version. Install it in Bob and verify the affected settings and behavior. Changes to request handling require one streaming and one non-streaming translation.
+This command builds the plugin, checks Bob runtime compatibility, and creates `dist/openai-translator-dev.bobplugin`. Its generated version extends the repository version only inside the archive, so repeated local builds can be installed without consuming the next stable version. Install it in Bob and verify the affected settings and behavior as described in [Test in Bob](#test-in-bob).
 
 Run `bun run benchmark` when a change can affect a local hot path or bundle size. `bun run test` never contacts a provider: tests replace Bob's `$http`, call the plugin's exported functions, and must not read local credential files.
+
+### Test in Bob
+
+Unit tests replace Bob's `$http`, so only Bob shows what a person sees and what the host really delivers. Changes to request handling require one streaming and one non-streaming translation there.
+
+1. Run `bun run bob:mock`. It serves a local Chat Completions API and prints its URL and the replies it can give, such as HTTP errors and dropped connections.
+2. In Bob, add a second service with this plugin, any API Key, and that URL. Leave your own services on: with only the mock enabled, everything you translate gets a mock reply.
+3. Translate `mock NAME` for the replies your change affects, with streaming on and off. Bob's [AppleScript interface](https://bobtranslate.com/guide/integration/applescript.html) starts a translation without the shortcut, which helps when an agent runs the test:
+
+   ```bash
+   osascript -l JavaScript -e 'Application("com.hezongyidev.Bob").request(JSON.stringify({ path: "translate", body: { action: "translateText", text: "mock drop" } }))'
+   ```
+
+4. To check cancellation, translate `mock slow`, then `mock ok` before it finishes. The mock should print that the first connection closed early.
+5. Delete the service.
+
+### Evaluate translations
+
+Model behavior varies between runs, so it is measured by hand instead of in `bun run test`. Before changing a default prompt or the model menu, send the cases in `scripts/eval-cases.mts` through the plugin's own code to each affected model:
+
+```bash
+EVAL_API_KEY=... bun run eval --model claude-haiku-5-5
+```
+
+The provider charges for every request, one per case and run. `--api-url`, `--reasoning`, `--runs`, and `--set` change the target and the sample. Compare failure rates with the same command on the default branch, and read the printed replies: the script flags only errors, replies that still contain the source, and the wrong script. Before trusting a new or changed case, run it once with a prompt known to fail. When a translation fails in real use, add a rewritten case of the same kind rather than the original text.
 
 ## Open the pull request
 

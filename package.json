@@ -15,7 +15,9 @@
   "scripts": {
     "benchmark": "bun run build && bun scripts/benchmark.mts",
     "build": "bun scripts/build.mts",
+    "bob:mock": "bun scripts/bob-mock.mts",
     "check:runtime": "bun scripts/check-runtime.mts",
+    "eval": "bun scripts/eval.mts",
     "lint": "biome check . && tsc --noEmit",
     "lint:fix": "biome check --write . && tsc --noEmit",
     "package": "bun scripts/package.mts",
