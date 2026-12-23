@@ -2,7 +2,8 @@
 
 // A local Chat Completions API for testing the packaged plugin inside Bob. The
 // source text picks the reply: translate "mock drop" to see how Bob shows a
-// connection that closes halfway. The steps are in .github/contributing.md.
+// connection that closes halfway. The replies that end early or slowly do so
+// only when streaming. The steps are in .github/contributing.md.
 
 import http, { type ServerResponse } from 'node:http';
 
@@ -25,13 +26,22 @@ const httpErrors: Record<string, [number, string, string]> = {
 };
 
 const streamEndings: Record<string, (response: ServerResponse) => void> = {
-  // The server closes normally but never says that the reply is finished.
-  'no-finish': (response) => response.end(),
   // The connection closes halfway. macOS reports no error for this one.
   drop: (response) => response.destroy(),
+  // The server closes normally but never says that the reply is finished.
+  'no-finish': (response) => response.end(),
   // The connection is reset. macOS reports NSURLErrorDomain -1005.
   reset: (response) => response.socket?.resetAndDestroy(),
 };
+
+const SCENARIOS = [
+  ...Object.keys(httpErrors),
+  ...Object.keys(streamEndings),
+  'length',
+  'long',
+  'ok',
+  'slow',
+].sort();
 
 const choice = (fields: object, finish_reason: string | null) => ({
   choices: [{ index: 0, finish_reason, ...fields }],
@@ -42,10 +52,11 @@ const server = http.createServer(async (request, response) => {
   for await (const chunk of request) body += chunk;
   const { messages = [], stream = false } = JSON.parse(body || '{}');
   const source = String(messages.at(-1)?.content ?? '');
-  const name = /\bmock ([a-z\d-]+)/.exec(source)?.[1] ?? 'ok';
-
+  const requested = /\bmock ([a-z\d-]+)/.exec(source)?.[1];
   // Bob may send real translations here while the mock service is enabled, so
-  // the log names the scenario and never the text.
+  // the log names a known scenario and never text from the source.
+  const name = SCENARIOS.find((scenario) => scenario === requested) ?? 'ok';
+
   const start = Date.now();
   console.log(`${name}: request, ${stream ? 'streaming' : 'not streaming'}`);
   response.on('close', () => {
@@ -81,14 +92,17 @@ const server = http.createServer(async (request, response) => {
   send('ult>');
   const repeat = name === 'long' ? 200 : name === 'slow' ? 20 : 1;
   const delay = name === 'long' ? 8 : 200;
-  for (const text of Array(repeat).fill(MODEL_TEXT).flat()) {
+  const endsEarly = Object.hasOwn(streamEndings, name);
+  const parts = endsEarly
+    ? MODEL_TEXT.slice(0, 3)
+    : Array(repeat).fill(MODEL_TEXT).flat();
+  for (const text of parts) {
     if (response.destroyed) return;
     send(text);
     await Bun.sleep(delay);
   }
-  const endEarly = streamEndings[name];
-  if (endEarly) {
-    endEarly(response);
+  if (endsEarly) {
+    streamEndings[name](response);
     return;
   }
   if (finishReason === 'stop') {
@@ -100,14 +114,6 @@ const server = http.createServer(async (request, response) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  const names = [
-    ...Object.keys(httpErrors),
-    ...Object.keys(streamEndings),
-    'length',
-    'long',
-    'ok',
-    'slow',
-  ].sort();
   console.log(`API URL: http://127.0.0.1:${PORT}/v1/chat/completions`);
-  console.log(`Translate "mock NAME", where NAME is ${names.join(', ')}.`);
+  console.log(`Translate "mock NAME", where NAME is ${SCENARIOS.join(', ')}.`);
 });

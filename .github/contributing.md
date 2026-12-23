@@ -73,7 +73,7 @@ Run `bun run benchmark` when a change can affect a local hot path or bundle size
 Unit tests replace Bob's `$http`, so only Bob shows what a person sees and what the host really delivers. Changes to request handling require one streaming and one non-streaming translation there.
 
 1. Run `bun run bob:mock`. It serves a local Chat Completions API and prints its URL and the replies it can give, such as HTTP errors and dropped connections.
-2. In Bob, add a second service with this plugin, any API Key, and that URL. Leave your own services on: with only the mock enabled, everything you translate gets a mock reply.
+2. In Bob, add a second service with this plugin, any API Key, and that URL. Check that every setting is shown and that validation succeeds. Leave your own services on: with only the mock enabled, everything you translate gets a mock reply.
 3. Translate `mock NAME` for the replies your change affects, with streaming on and off. Bob's [AppleScript interface](https://bobtranslate.com/guide/integration/applescript.html) starts a translation without the shortcut, which helps when an agent runs the test:
 
    ```bash
@@ -91,7 +91,7 @@ Model behavior varies between runs, so it is measured by hand instead of in `bun
 EVAL_API_KEY=... bun run eval --model claude-haiku-5-5
 ```
 
-The provider charges for every request, one per case and run. `--api-url`, `--reasoning`, `--runs`, and `--set` change the target and the sample. Compare failure rates with the same command on the default branch, and read the printed replies: the script flags only errors, replies that still contain the source, and the wrong script. Before trusting a new or changed case, run it once with a prompt known to fail. When a translation fails in real use, add a rewritten case of the same kind rather than the original text.
+The provider charges for every request, one per case and run; a failed request is reported, not retried. `--api-url`, `--reasoning`, `--runs`, and `--set` change the target and the sample. Compare failure rates with the same command on the default branch, and read the printed replies: the script flags only errors, replies that still contain the source, and the wrong script. Before trusting a new or changed case, run it once with a prompt known to fail. When a translation fails in real use, add a rewritten case of the same kind rather than the original text.
 
 ## Open the pull request
 

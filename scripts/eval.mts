@@ -27,7 +27,12 @@ const { values } = parseArgs({
 const apiKeys = process.env.EVAL_API_KEY;
 const cases = evalSets[values.set as keyof typeof evalSets];
 const runs = Number(values.runs);
-if (!apiKeys || !values.model || !cases || !(runs > 0)) {
+if (
+  !apiKeys ||
+  !values.model ||
+  !cases ||
+  !(Number.isInteger(runs) && runs > 0)
+) {
   throw new Error(
     'Usage: EVAL_API_KEY=... bun run eval --model ID [--api-url URL] [--reasoning default|disable] [--runs N] [--set dev|held-out]',
   );
@@ -46,26 +51,22 @@ type HttpRequest = Parameters<(typeof $http)['request']>[0];
 Object.assign(globalThis, {
   $http: {
     request: async ({ url, method, header, body }: HttpRequest) => {
-      for (let attempt = 1; ; attempt += 1) {
-        const response = await fetch(url, {
-          method: method ?? 'POST',
-          headers: header as Record<string, string>,
-          body: JSON.stringify(body),
-        });
-        const overloaded = response.status === 429 || response.status >= 500;
-        if (overloaded && attempt < 4) {
-          await Bun.sleep(3000 * attempt);
-          continue;
-        }
-        const text = await response.text();
-        let data: unknown = text;
-        try {
-          data = JSON.parse(text);
-        } catch {
-          // Bob also passes a body that is not JSON on as text.
-        }
-        return { data, response: { statusCode: response.status } };
+      const response = await fetch(url, {
+        method: method ?? 'POST',
+        headers: header as Record<string, string>,
+        body: JSON.stringify(body),
+        // Following a redirect could send the API key to another host.
+        redirect: 'error',
+        signal: AbortSignal.timeout(120_000),
+      });
+      const text = await response.text();
+      let data: unknown = text;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        // Bob also passes a body that is not JSON on as text.
       }
+      return { data, response: { statusCode: response.status } };
     },
   },
 });
