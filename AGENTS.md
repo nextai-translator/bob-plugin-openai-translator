@@ -7,7 +7,7 @@ This file holds the rules. Before changing settings, providers, prompts, or rele
 - The plugin runs in Bob's JavaScriptCore host. Runtime code may use only JavaScript built-ins, Bob globals, and bundled pure JavaScript; development scripts may use Bun and Node.js.
 - Bob's installed behavior overrides its documentation and type declarations. Do not assume that a callback API also returns a Promise, and keep Bob field names that look misspelled.
 - Finish every query through Bob's completion callback. Bob shows only `ServiceError.message`, so that text must say what went wrong.
-- Never log credentials or request bodies.
+- Prefix diagnostic logs with the plugin identifier, and never log credentials or request bodies.
 
 ## Settings and wording
 

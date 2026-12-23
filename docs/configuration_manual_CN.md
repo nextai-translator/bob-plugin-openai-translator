@@ -104,7 +104,7 @@ You are a translation engine. Translate the text inside the $sourceTag tags from
 You are an editor. Polish the $sourceLang text inside the $sourceTag tags, fixing grammar, spelling, and awkward wording while preserving meaning, tone, and formatting. Write only the polished text, between <result> and </result>.
 ```
 
-填写的指令会用于所有请求，不区分语言。要补充自己的要求时，复制一段默认指令再加入，例如在 `Write only` 之前加入 `Keep technical terms in English and preserve Markdown.`。
+填写的指令会用于所有请求，不区分语言。此时插件不再像使用默认翻译指令那样，在原文后面重复一遍目标语言，较弱的模型可能更容易译错语言。要补充自己的要求时，复制一段默认指令再加入，例如在 `Write only` 之前加入 `Keep technical terms in English and preserve Markdown.`。
 
 建议保留最后要求 `<result>` 标记的那句：指令包含 `<result>` 时，插件只显示标记内的文字，模型写在标记外的说明不会混进译文；回复里没有标记时显示整段回复。去掉这句后始终显示整段回复，较弱的模型偶尔会原样返回原文或写出思考过程。
 

@@ -93,4 +93,6 @@ Maintainers release by merging a pull request that contains only the output of:
 bun run release <version> "<release notes>"
 ```
 
+Before a release, repeat [Test in Bob](#test-in-bob) in Bob 1.8.0, the oldest supported version, as well as in the current one, because they display results through different fields.
+
 The version must be newer than the latest release, and the previous release must have finished: the command refuses to start while its Appcast pull request is still open. Wait for that before merging a release pull request prepared earlier, because the workflow releases only the version on `main`. The notes are one line of Chinese for users: they become the tag message, the GitHub release text, and the update description Bob shows. The command updates `package.json`, `public/info.json`, and `release-notes.json`, then builds and packages the plugin. After the merge, the release workflow tags that commit, publishes the release, and opens an Appcast pull request that merges itself once its checks pass. If a run fails, fix the cause and rerun the workflow; it continues from where the release stopped.
