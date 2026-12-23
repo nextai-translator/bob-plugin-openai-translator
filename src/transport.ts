@@ -137,7 +137,7 @@ export const streamText = async (
 
   const failParsing = (addition: string) => {
     streamError = {
-      ...createApiError('服务返回的数据无法读取，译文可能不完整，请重试'),
+      ...createApiError('API 返回的数据无法读取，译文可能不完整，请重试'),
       addition,
     };
   };

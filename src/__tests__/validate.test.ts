@@ -127,10 +127,10 @@ describe('connection validation', () => {
   });
 
   it.each([
-    [RESPONSES, {}, '服务返回的内容无法识别'],
-    [GEMINI, {}, '服务返回的内容无法识别'],
-    [CLAUDE, {}, '服务返回的内容无法识别'],
-    [CHAT, {}, '服务没有返回可读取的文字，请重试'],
+    [RESPONSES, {}, 'API 返回的内容无法识别，请检查 API URL 或网络'],
+    [GEMINI, {}, 'API 返回的内容无法识别，请检查 API URL 或网络'],
+    [CLAUDE, {}, 'API 返回的内容无法识别，请检查 API URL 或网络'],
+    [CHAT, {}, 'API 没有返回可用的内容，请重试'],
     [
       { apiUrl: 'https://gateway.example/v1/responses' },
       {
@@ -138,7 +138,7 @@ describe('connection validation', () => {
           { type: 'message', content: { type: 'output_text', text: 'OK' } },
         ],
       },
-      '服务没有返回可读取的文字，请重试',
+      'API 没有返回可用的内容，请重试',
     ],
   ])('rejects %p answering %p', async (options, data, message) => {
     const { validation } = await runValidate(options, { data });
