@@ -185,8 +185,11 @@ export const streamText = async (
           streamHandler: ({ text: chunk, rawData }) => {
             if (closed || streamError) return;
             // Bob decodes each chunk alone and gives no text when a chunk
-            // starts or ends inside a character.
-            if (undecoded || !chunk) {
+            // starts or ends inside a character. A chunk with text starts a new
+            // character, so bytes still waiting before it are damaged.
+            if (chunk) {
+              undecoded = undefined;
+            } else {
               undecoded?.appendData(rawData);
               [chunk, undecoded] = decode(undecoded ?? rawData);
               if (!chunk) return;

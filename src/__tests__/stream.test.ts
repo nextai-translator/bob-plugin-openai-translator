@@ -107,11 +107,13 @@ describe('streaming response', () => {
   });
 
   it('continues after a chunk with invalid bytes', async () => {
-    const { completion } = await run(CHAT, [
-      Buffer.from([0xff, 0xff, 0xff, 0xff, 0x0a]),
-      sse(chatDelta('你好', 'stop')),
-    ]);
-    expect(completion).toEqual({ result: textResult('你好') });
+    for (const size of [1, 5]) {
+      const { completion } = await run(CHAT, [
+        Buffer.alloc(size, 0xff),
+        sse(chatDelta('你好', 'stop')),
+      ]);
+      expect(completion).toEqual({ result: textResult('你好') });
+    }
   });
 
   it('shows only the text inside result tags', async () => {
