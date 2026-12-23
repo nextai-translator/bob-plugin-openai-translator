@@ -98,6 +98,15 @@ describe('streaming response', () => {
     }
   });
 
+  it('accepts a byte order mark in its own chunks', async () => {
+    const { completion } = await run(CHAT, [
+      Buffer.from([0xef, 0xbb]),
+      Buffer.from([0xbf]),
+      sse(chatDelta('你好', 'stop')),
+    ]);
+    expect(completion).toEqual({ result: textResult('你好') });
+  });
+
   it('shows the text before a character that never arrives whole', async () => {
     const bytes = Buffer.from(sse(chatDelta('你'), chatDelta('好')));
     const { streamed } = await run(CHAT, [

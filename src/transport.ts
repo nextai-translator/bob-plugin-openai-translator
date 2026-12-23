@@ -1,4 +1,4 @@
-import type { Data, HttpResponse, ServiceError } from '@bob-translate/types';
+import type { HttpResponse, ServiceError } from '@bob-translate/types';
 import { createParser } from 'eventsource-parser';
 import { DOCUMENTATION_URLS, type PluginConfig } from './config';
 import { createApiError, toServiceError } from './error';
@@ -110,14 +110,14 @@ export const requestText = async (
   return text;
 };
 
-// Returns the text and the bytes after it that do not decode yet.
-const decode = (data: Data): [text: string, rest?: Data] => {
-  const { length } = data;
-  for (let end = length; end > 0 && end > length - 4; end -= 1) {
-    const text = data.subData(0, end).toUTF8();
-    if (text) return end < length ? [text, data.subData(end, length)] : [text];
+// Returns the text and the bytes after it that do not decode yet. Bob 1.22.0
+// has no `length` on its data objects, and `subData` fails at the end of them.
+const decode = (bytes: number[]): [text: string, rest: number[]] => {
+  for (let end = bytes.length; end > 0 && end > bytes.length - 4; end -= 1) {
+    const text = $data.fromByteArray(bytes.slice(0, end)).toUTF8();
+    if (typeof text === 'string') return [text, bytes.slice(end)];
   }
-  return length ? ['', data] : [''];
+  return ['', bytes];
 };
 
 export const streamText = async (
@@ -131,7 +131,7 @@ export const streamText = async (
   let text = '';
   let ended = false;
   let closed = false;
-  let undecoded: Data | undefined;
+  let undecoded: number[] = [];
   let streamError: ServiceError | undefined;
   let errorEvent: Json | undefined;
 
@@ -186,11 +186,13 @@ export const streamText = async (
             // Bob decodes each chunk alone and gives no text when a chunk
             // starts or ends inside a character. Waiting bytes are damaged when
             // the next chunk starts a character or they exceed three bytes.
-            let isDamaged = Boolean(chunk && undecoded);
+            let isDamaged = undecoded.length > 0;
             if (!chunk) {
-              undecoded?.appendData(rawData);
-              [chunk, undecoded] = decode(undecoded ?? rawData);
-              isDamaged = Boolean(undecoded && undecoded.length > 3);
+              [chunk, undecoded] = decode([
+                ...undecoded,
+                ...rawData.toByteArray(),
+              ]);
+              isDamaged = undecoded.length > 3;
             }
             if (isDamaged) {
               failParsing('The stream is not valid UTF-8');
@@ -215,7 +217,7 @@ export const streamText = async (
     throw createHttpError(config, statusCode, errorEvent ?? body);
   }
   if (streamError) throw streamError;
-  if (!ended || undecoded) {
+  if (!ended || undecoded.length) {
     throw (
       findStreamError(asRecord(parseJson(body))) ??
       createApiError(

@@ -15,17 +15,8 @@ interface Reply {
 }
 
 // Bob gives no text for bytes that are not valid UTF-8 on their own.
-const createData = (initial: Uint8Array): Data => {
-  let bytes = initial;
-  return {
-    appendData: (data: Data) => {
-      bytes = Buffer.concat([bytes, Buffer.from(data.toByteArray())]);
-    },
-    get length() {
-      return bytes.length;
-    },
-    subData: (start: number, end: number) =>
-      createData(bytes.subarray(start, end)),
+const createData = (bytes: Uint8Array) =>
+  ({
     toByteArray: () => [...bytes],
     toUTF8: () => {
       try {
@@ -34,8 +25,7 @@ const createData = (initial: Uint8Array): Data => {
         return undefined;
       }
     },
-  } as Data;
-};
+  }) as Data;
 
 const installHost = (options: Options, reply: Reply) => {
   const requests: HttpRequest[] = [];
@@ -68,6 +58,9 @@ const installHost = (options: Options, reply: Reply) => {
   };
   Object.assign(globalThis, {
     $option: { apiKeys: 'key', ...options },
+    $data: {
+      fromByteArray: (bytes: number[]) => createData(Buffer.from(bytes)),
+    },
     $http: {
       request: async (request: HttpRequest) => {
         start(request);
