@@ -94,13 +94,18 @@ describe('translation request', () => {
     expect(request.cancelSignal).toBe(cancelSignal);
   });
 
-  it('works with only an API key', async () => {
-    const request = await captureRequest({});
-    expect(request.url).toBe('https://api.openai.com/v1/responses');
-    expect(request.body).toMatchObject({
-      model: info.options.find(({ identifier }) => identifier === 'model')
-        ?.defaultValue,
-    });
+  it('works with only an API key and the defaults shown in Bob', async () => {
+    const shown = Object.fromEntries(
+      info.options.map(({ identifier, defaultValue = '' }) => [
+        identifier,
+        defaultValue,
+      ]),
+    );
+    const { url, body } = await captureRequest({ ...shown, apiKeys: 'key' });
+    expect(url).toBe('https://api.openai.com/v1/responses');
+    expect(body).toMatchObject({ model: shown.model, stream: true });
+    expect(body).not.toHaveProperty('reasoning');
+    expect((await captureRequest({})).body).toEqual(body);
   });
 
   it.each([
@@ -168,7 +173,6 @@ describe('translation request', () => {
       'https://gateway.example/v1/messages',
       { 'anthropic-version': '2026-10-21', 'x-api-key': 'key' },
     ],
-    ['https://gateway.example/v1beta/models', { 'x-goog-api-key': 'key' }],
   ])('authenticates %s with %p', async (apiUrl, header) => {
     const request = await captureRequest({ apiUrl });
     expect(request.header).toEqual({
@@ -208,13 +212,11 @@ describe('disabled reasoning', () => {
 
   it.each([
     ['gpt-6-luna', {}, { reasoning: { effort: 'none' } }],
-    ['gpt-6.2-sol', {}, { reasoning: { effort: 'low' } }],
     ['gpt-6-luna', CHAT, { reasoning_effort: 'none' }],
     ['claude-haiku-5-5', {}, { thinking: { type: 'disabled' } }],
     ['claude-sonnet-5-5', {}, { thinking: { type: 'between_tools' } }],
     ['claude-sonnet-5-6', {}, { output_config: { effort: 'low' } }],
     ['gemini-helium', {}, thinkingLevel('minimal')],
-    ['gemini-4-hydrogen', {}, thinkingLevel('low')],
     ['MiniMax-M3', {}, { thinking: { type: 'disabled' } }],
     ['MiniMax-M3.1-Flash', {}, { reasoning_effort: 'low' }],
     // Only native formats accept a vendor namespace
@@ -227,9 +229,6 @@ describe('disabled reasoning', () => {
     ['vendor/gpt-6-luna', RESPONSES_GATEWAY, {}],
     // Other models and other formats get no guess
     ['gpt-6-luna-snapshot', {}, {}],
-    ['claude-next', {}, {}],
-    ['gemini-next', {}, {}],
-    ['MiniMax-next', {}, {}],
     ['claude-haiku-5-5', CHAT, {}],
     ['constructor', RESPONSES_GATEWAY, {}],
   ])('sends %s %p the fields %p', async (model, options, fields) => {

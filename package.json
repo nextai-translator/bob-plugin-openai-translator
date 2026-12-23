@@ -18,12 +18,12 @@
     "bob:mock": "bun scripts/bob-mock.mts",
     "check:runtime": "bun scripts/check-runtime.mts",
     "eval": "bun scripts/eval.mts",
-    "lint": "biome check . && tsc --noEmit",
-    "lint:fix": "biome check --write . && tsc --noEmit",
+    "lint": "biome check . && bun run typecheck",
+    "lint:fix": "biome check --write . && bun run typecheck",
     "package": "bun scripts/package.mts",
     "release": "bun scripts/package.mts release",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p src"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",

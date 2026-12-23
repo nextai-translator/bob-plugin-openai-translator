@@ -44,7 +44,7 @@ bun run test
 git diff --check
 ```
 
-`bun run lint` includes Biome and TypeScript checking.
+`bun run lint` includes Biome and TypeScript checking. `src/tsconfig.json` knows only JavaScript built-ins and Bob's globals, so using anything else there, such as `fetch` or `URL`, is a type error.
 
 For runtime changes, create a fresh local package:
 
