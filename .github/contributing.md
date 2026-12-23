@@ -21,20 +21,26 @@ bun install
 
 Bob runs the built plugin in JavaScriptCore, not Node.js or a browser. Runtime code can use JavaScript built-ins, Bob globals, and bundled pure JavaScript. It cannot use Node.js APIs, browser APIs such as `fetch`, provider SDKs, or files outside the plugin package.
 
-Read the [architecture notes](../docs/architecture.md) before changing configuration, providers, model capabilities, requests, or streaming.
+Read the [architecture notes](../docs/architecture.md) before changing settings, providers, prompts, or releases. They record the reasons and rejected alternatives that the code does not show.
 
 ## Find the owning code
 
 | Change | Start here |
 | --- | --- |
 | Settings shown in Bob | `public/info.json`, `src/config.ts` |
-| Built-in models or reasoning behavior | `src/utils/model-capabilities.ts` |
+| Built-in models | `public/info.json` |
+| Reasoning settings | `src/utils/model-capabilities.ts` |
 | Prompt behavior | `src/utils/prompt.ts` |
 | Provider request or response format | `src/adapter/` |
 | Cancellation, completion, or SSE handling | `src/adapter/base.ts`, `src/utils/sse.ts` |
 | User guidance | `README.md`, `docs/configuration_manual_*.md` |
 
-The menu lists two models per provider: the most efficient current one and the next tier above it. To change it, edit the sorted menu in `public/info.json` and give the model its lowest reasoning setting in `src/utils/model-capabilities.ts`, taken from the provider's current API documentation. Keep the settings of models that leave the menu, because saved configurations still name them.
+The menu lists two models per provider: the most efficient current one and the next tier above it. To change it, edit the sorted menu in `public/info.json` and give the model its lowest reasoning setting in `src/utils/model-capabilities.ts`, taken from the provider's current API documentation. Keep the settings of models that leave the menu, because saved configurations still name them. Start from these pages:
+
+- [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview) and [effort](https://platform.claude.com/docs/en/build-with-claude/effort)
+- [Gemini models](https://aistudio.google.com/docs/models) and [thinking levels](https://aistudio.google.com/docs/thinking.md?generate-content=true)
+- [MiniMax models](https://platform.minimax.io/docs/guides/text-models-matrix) and [pricing, which marks legacy models](https://platform.minimax.io/docs/guides/pricing-paygo)
+- [OpenAI models](https://developers.openai.com/api/docs/models) and [deprecations](https://developers.openai.com/api/docs/deprecations)
 
 When adding a provider, keep its URL, authentication, payload, response, error, streaming, and validation behavior in one adapter. Reuse the shared transport and keep provider selection internal unless a documented provider contract requires a different boundary.
 

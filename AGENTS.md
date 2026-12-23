@@ -40,7 +40,8 @@ Use these defaults until a concrete user need or provider contract justifies rev
 
 - `README.md` is the concise Chinese installation and configuration entry point.
 - The Chinese and English configuration manuals own detailed user guidance.
-- `docs/architecture.md` owns rationale, source coverage, rejected alternatives, and performance evidence.
+- `docs/architecture.md` owns the reasons and measurements behind decisions, and the rejected alternatives.
+- Do not write down what the code, a test, or Bob's settings already show, such as the model list, reasoning settings per model, or pages read; the copies go stale. A document, comment, or test stays only when a user or maintainer would go wrong without it.
 - `.github/contributing.md` is for human contributors arriving without repository context.
 
 Link to exact manual sections instead of repeating endpoint lists or advanced settings. Keep both languages, Bob metadata, runtime defaults, and tests behaviorally aligned.

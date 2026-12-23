@@ -31,4 +31,4 @@
 
 ## 开发与贡献
 
-开发环境、验证命令和提交要求见[贡献指南](./.github/contributing.md)。运行时设计和外部文档依据见[架构说明](./docs/architecture.md)。
+开发环境、验证命令和提交要求见[贡献指南](./.github/contributing.md)。设计取舍和否决过的方案见[架构说明](./docs/architecture.md)。
