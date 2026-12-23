@@ -104,7 +104,7 @@ You are a translation engine. Translate the text inside the $sourceTag tags from
 You are an editor. Polish the $sourceLang text inside the $sourceTag tags, fixing grammar, spelling, and awkward wording while preserving meaning, tone, and formatting. Write only the polished text, between <result> and </result>.
 ```
 
-A custom prompt is used for every request, whatever the languages. To add your own rules, copy a default prompt and insert them, for example `Keep technical terms in English and preserve Markdown.` before `Write only`.
+A custom prompt is used for every request, whatever the languages. The plugin then no longer repeats the target language after the input, as it does with the default translation prompt, so weaker models may answer in the wrong language more often. To add your own rules, copy a default prompt and insert them, for example `Keep technical terms in English and preserve Markdown.` before `Write only`.
 
 Keep the last sentence, which asks for `<result>` tags. When the prompt contains `<result>`, the plugin shows only the text inside the tags, so notes the model writes outside them stay out of the translation; a reply without the tags is shown whole. Without that sentence, the plugin always shows the whole reply, and weaker models occasionally return the input untranslated or show their reasoning.
 

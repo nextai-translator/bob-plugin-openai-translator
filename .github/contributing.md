@@ -23,19 +23,7 @@ Bob runs the built plugin in JavaScriptCore, not Node.js or a browser. Runtime c
 
 Read the [architecture notes](../docs/architecture.md) before changing settings, providers, prompts, or releases. They record the reasons and rejected alternatives that the code does not show.
 
-## Find the owning code
-
-| Change | Start here |
-| --- | --- |
-| Settings shown in Bob | `public/info.json`, `src/config.ts` |
-| Built-in models | `public/info.json` |
-| API URL, official endpoint, and provider selection | `src/config.ts` |
-| Reasoning settings | `src/reasoning.ts` |
-| Prompt behavior | `src/prompt.ts`, `src/result.ts` |
-| Provider request or response format | `src/protocols.ts` |
-| Connection validation | `src/validate.ts` |
-| Cancellation, completion, or SSE handling | `src/main.ts`, `src/translate.ts`, `src/transport.ts` |
-| User guidance | `README.md`, `docs/configuration_manual_*.md` |
+## Change models or providers
 
 The menu lists two models per provider: the most efficient current one and the next tier above it. To change it, edit the sorted menu in `public/info.json` and give the model its lowest reasoning setting in `src/reasoning.ts`, taken from the provider's current API documentation. Keep the settings of models that leave the menu, because saved configurations still name them. Start from these pages:
 
@@ -104,5 +92,7 @@ Maintainers release by merging a pull request that contains only the output of:
 ```bash
 bun run release <version> "<release notes>"
 ```
+
+Before a release, repeat [Test in Bob](#test-in-bob) in Bob 1.8.0, the oldest supported version, as well as in the current one, because they display results through different fields.
 
 The version must be newer than the latest release, and the previous release must have finished: the command refuses to start while its Appcast pull request is still open. Wait for that before merging a release pull request prepared earlier, because the workflow releases only the version on `main`. The notes are one line of Chinese for users: they become the tag message, the GitHub release text, and the update description Bob shows. The command updates `package.json`, `public/info.json`, and `release-notes.json`, then builds and packages the plugin. After the merge, the release workflow tags that commit, publishes the release, and opens an Appcast pull request that merges itself once its checks pass. If a run fails, fix the cause and rerun the workflow; it continues from where the release stopped.
