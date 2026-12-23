@@ -1,6 +1,6 @@
 import type { HttpResponse, ServiceError } from '@bob-translate/types';
 import { createParser } from 'eventsource-parser';
-import { DOCUMENTATION_URLS, type PluginConfig } from './config';
+import type { PluginConfig } from './config';
 import { createApiError, NO_TEXT, toServiceError } from './error';
 import { asRecord, type Json } from './json';
 import { PROTOCOLS } from './protocols';
@@ -29,7 +29,6 @@ export const createGenerationRequest = (
 });
 
 const receive = async (
-  config: PluginConfig,
   send: () => Promise<HttpResponse>,
 ): Promise<HttpResponse> => {
   try {
@@ -40,7 +39,6 @@ const receive = async (
     throw {
       ...toServiceError(error, '网络请求失败'),
       type: 'network',
-      troubleshootingLink: DOCUMENTATION_URLS[config.provider],
     } satisfies ServiceError;
   }
 };
@@ -71,7 +69,7 @@ const createHttpError = (
   const isReadable = preview && !preview.startsWith('<');
   return {
     type: 'api',
-    ...PROTOCOLS[protocol].findStreamError(data),
+    ...PROTOCOLS[protocol].findError(data),
     ...((statusCode === 401 || statusCode === 403) && { type: 'secretKey' }),
     message:
       providerMessage ??
@@ -83,7 +81,7 @@ export const requestData = async (
   config: PluginConfig,
   request: HttpRequest,
 ): Promise<Json> => {
-  const response = await receive(config, () => $http.request(request));
+  const response = await receive(() => $http.request(request));
   const { statusCode } = response.response;
   if (statusCode >= 400) {
     throw createHttpError(config, statusCode, response.data);
@@ -95,9 +93,9 @@ export const requestText = async (
   config: PluginConfig,
   request: HttpRequest,
 ): Promise<string> => {
-  const { findResponseError, readText } = PROTOCOLS[config.protocol];
+  const { findError, readText } = PROTOCOLS[config.protocol];
   const data = await requestData(config, request);
-  const error = findResponseError(data);
+  const error = findError(data);
   if (error) throw error;
 
   let text = '';
@@ -125,8 +123,7 @@ export const streamText = async (
   request: HttpRequest,
   onText: (text: string) => void,
 ): Promise<string> => {
-  const { findStreamError, isStreamEnd, readStreamText } =
-    PROTOCOLS[config.protocol];
+  const { findError, isStreamEnd, readStreamText } = PROTOCOLS[config.protocol];
   let body = '';
   let text = '';
   let ended = false;
@@ -149,7 +146,7 @@ export const streamText = async (
     }
     try {
       const event = JSON.parse(data);
-      const error = findStreamError(event);
+      const error = findError(event);
       if (error) {
         errorEvent = event;
         streamError = error;
@@ -178,7 +175,6 @@ export const streamText = async (
   });
 
   const { response } = await receive(
-    config,
     () =>
       // Bob returns through handler, not a Promise, when handler is present.
       new Promise((resolve) => {
@@ -222,7 +218,7 @@ export const streamText = async (
   if (streamError) throw streamError;
   if (!ended || undecoded.length) {
     throw (
-      findStreamError(asRecord(parseJson(body))) ??
+      findError(asRecord(parseJson(body))) ??
       createApiError(
         '连接提前结束，译文可能不完整。如果每次都这样，请关闭流式输出',
       )
