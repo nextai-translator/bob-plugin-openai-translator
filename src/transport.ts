@@ -110,15 +110,14 @@ export const requestText = async (
   return text;
 };
 
-// Returns the text and the bytes of a character whose end has not arrived yet.
+// Returns the text and the bytes after it that do not decode yet.
 const decode = (data: Data): [text: string, rest?: Data] => {
   const { length } = data;
   for (let end = length; end > 0 && end > length - 4; end -= 1) {
     const text = data.subData(0, end).toUTF8();
     if (text) return end < length ? [text, data.subData(end, length)] : [text];
   }
-  // An unfinished character has at most three bytes; longer data is damaged.
-  return length < 4 ? ['', data] : [''];
+  return length ? ['', data] : [''];
 };
 
 export const streamText = async (
@@ -185,15 +184,19 @@ export const streamText = async (
           streamHandler: ({ text: chunk, rawData }) => {
             if (closed || streamError) return;
             // Bob decodes each chunk alone and gives no text when a chunk
-            // starts or ends inside a character. A chunk with text starts a new
-            // character, so bytes still waiting before it are damaged.
-            if (chunk) {
-              undecoded = undefined;
-            } else {
+            // starts or ends inside a character. Waiting bytes are damaged when
+            // the next chunk starts a character or they exceed three bytes.
+            let isDamaged = Boolean(chunk && undecoded);
+            if (!chunk) {
               undecoded?.appendData(rawData);
               [chunk, undecoded] = decode(undecoded ?? rawData);
-              if (!chunk) return;
+              isDamaged = Boolean(undecoded && undecoded.length > 3);
             }
+            if (isDamaged) {
+              failParsing('The stream is not valid UTF-8');
+              return;
+            }
+            if (!chunk) return;
             if (body.length <= MAX_BODY_LENGTH) body += chunk;
             parser.feed(chunk);
           },
@@ -212,7 +215,7 @@ export const streamText = async (
     throw createHttpError(config, statusCode, errorEvent ?? body);
   }
   if (streamError) throw streamError;
-  if (!ended) {
+  if (!ended || undecoded) {
     throw (
       findStreamError(asRecord(parseJson(body))) ??
       createApiError(

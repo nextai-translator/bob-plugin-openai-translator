@@ -93,7 +93,7 @@ describe('streaming response', () => {
         { length: Math.ceil(bytes.length / size) },
         (_, index) => bytes.subarray(index * size, (index + 1) * size),
       );
-      const { completion } = await run(CHAT, chunks);
+      const { completion } = await run(CHAT, [Buffer.alloc(0), ...chunks]);
       expect(completion).toEqual({ result: textResult('你好😀') });
     }
   });
@@ -106,14 +106,30 @@ describe('streaming response', () => {
     expect(streamed).toEqual([textResult('你')]);
   });
 
-  it('continues after a chunk with invalid bytes', async () => {
-    for (const size of [1, 5]) {
-      const { completion } = await run(CHAT, [
-        Buffer.alloc(size, 0xff),
-        sse(chatDelta('你好', 'stop')),
-      ]);
-      expect(completion).toEqual({ result: textResult('你好') });
-    }
+  it.each([
+    ['alone', [0xff]],
+    ['in a longer chunk', [0xff, 0xff, 0xff, 0xff]],
+    ['after a comment', [...Buffer.from(': ping'), 0xff, 0x0a, 0x0a]],
+  ])('fails on invalid bytes %s', async (_name, damaged) => {
+    const { completion, streamed } = await run(CHAT, [
+      sse(chatDelta('你')),
+      Buffer.from(damaged),
+      sse(chatDelta('好', 'stop')),
+    ]);
+    expect(streamed).toEqual([textResult('你')]);
+    expect(completion).toMatchObject({
+      error: { message: '流式响应格式无效' },
+    });
+  });
+
+  it('fails when the last chunk ends inside a character', async () => {
+    const { completion } = await run(CHAT, [
+      Buffer.concat([
+        Buffer.from(sse(chatDelta('你', 'stop'))),
+        Buffer.from([0xff]),
+      ]),
+    ]);
+    expect(completion).toHaveProperty('error');
   });
 
   it('shows only the text inside result tags', async () => {
