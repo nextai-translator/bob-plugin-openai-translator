@@ -1,4 +1,4 @@
-import type { TextTranslateQuery } from '@bob-translate/types';
+import type { Data, TextTranslateQuery } from '@bob-translate/types';
 import { pluginValidate, translate } from '../main';
 
 type Options = Record<string, string>;
@@ -6,13 +6,31 @@ type HttpRequest = Parameters<(typeof $http)['streamRequest']>[0];
 
 interface Reply {
   data?: unknown;
-  chunks?: string[];
+  chunks?: Array<string | Uint8Array>;
   statusCode?: number;
   /** An error that Bob reports next to the response. */
   error?: unknown;
   /** An error that Bob throws instead of answering. */
   thrown?: unknown;
 }
+
+// Bob gives no text for bytes that are not valid UTF-8 on their own.
+const createData = (initial: Uint8Array): Data => {
+  let bytes = initial;
+  return {
+    appendData: (data: Data) => {
+      bytes = Buffer.concat([bytes, Buffer.from(data.toByteArray())]);
+    },
+    toByteArray: () => [...bytes],
+    toUTF8: () => {
+      try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch {
+        return undefined;
+      }
+    },
+  } as Data;
+};
 
 const installHost = (options: Options, reply: Reply) => {
   const requests: HttpRequest[] = [];
@@ -26,8 +44,14 @@ const installHost = (options: Options, reply: Reply) => {
     if (reply.thrown) throw reply.thrown;
   };
   const deliver = async (request: HttpRequest) => {
-    const send = (text: string) =>
-      request.streamHandler?.({ text, rawData: {} as never });
+    const send = (chunk: string | Uint8Array) => {
+      const rawData = createData(Buffer.from(chunk as string));
+      const text = rawData.toUTF8();
+      request.streamHandler?.({
+        rawData,
+        ...(text === undefined ? {} : { text }),
+      });
+    };
     const chunks = reply.chunks ?? [];
     await Bun.sleep(0);
     chunks.forEach(send);

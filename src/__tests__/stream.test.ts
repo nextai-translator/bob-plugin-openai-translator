@@ -35,7 +35,7 @@ const geminiChunk = (text: string, finishReason?: string) => ({
 
 const run = (
   options: Record<string, string>,
-  chunks: string[],
+  chunks: Array<string | Uint8Array>,
   statusCode = 200,
 ) => runTranslate({ ...PLAIN, ...options }, { chunks, statusCode });
 
@@ -84,6 +84,20 @@ describe('streaming response', () => {
     expect(completion).toEqual({ result: textResult('你好') });
   });
 
+  it('keeps characters that arrive in two or more chunks', async () => {
+    const bytes = Buffer.from(
+      sse(chatDelta('你'), chatDelta('好😀'), chatDelta('', 'stop')),
+    );
+    for (const size of [1, 2, 5, 64]) {
+      const chunks = Array.from(
+        { length: Math.ceil(bytes.length / size) },
+        (_, index) => bytes.subarray(index * size, (index + 1) * size),
+      );
+      const { completion } = await run(CHAT, chunks);
+      expect(completion).toEqual({ result: textResult('你好😀') });
+    }
+  });
+
   it('shows only the text inside result tags', async () => {
     const { completion, streamed } = await run(
       { ...CHAT, customSystemPrompt: '' },
@@ -94,7 +108,7 @@ describe('streaming response', () => {
         'data: [DONE]\n\n',
       ],
     );
-    expect(streamed).toEqual(['你', '你好', '你好'].map(textResult));
+    expect(streamed).toEqual(['你', '你好'].map(textResult));
     expect(completion).toEqual({ result: textResult('你好') });
   });
 
@@ -107,7 +121,10 @@ describe('streaming response', () => {
     const { completion, streamed } = await run(options, [sse(event)]);
     expect(streamed).toEqual([textResult('partial')]);
     expect(completion).toMatchObject({
-      error: { type: 'api', message: 'API 流式响应未正常完成' },
+      error: {
+        type: 'api',
+        message: '连接提前结束，译文可能不完整。如果每次都这样，请关闭流式输出',
+      },
     });
   });
 
@@ -120,6 +137,11 @@ describe('streaming response', () => {
         message: 'bad',
         addition: 'code: invalid_api_key, type: error',
       },
+    ],
+    [
+      RESPONSES,
+      [{ type: 'error', error: { code: 'server_error', message: 'busy' } }],
+      { type: 'api', message: 'busy', addition: 'code: server_error' },
     ],
     [
       RESPONSES,

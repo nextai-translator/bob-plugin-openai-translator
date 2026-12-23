@@ -29,6 +29,8 @@ Bob's documentation does not say what a plugin receives when a streaming request
 
 The last row comes from macOS, not Bob: `URLSession` reports no error for it either. Over HTTP/2 it reports a stream reset or a lost connection as an error.
 
+Bob decodes each network packet alone. When a packet starts or ends inside a character, which is likely only in non-English text, `streamHandler` gets `rawData` without `text`, so the plugin joins the bytes itself. `mock split` reproduces this.
+
 Bob shows only `ServiceError.message`, below any text already streamed. No title, `addition`, or `troubleshootingLink` appeared in the translation window, so the message has to be enough on its own.
 
 ## Prompts

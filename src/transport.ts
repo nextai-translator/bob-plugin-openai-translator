@@ -1,4 +1,4 @@
-import type { HttpResponse, ServiceError } from '@bob-translate/types';
+import type { Data, HttpResponse, ServiceError } from '@bob-translate/types';
 import { createParser } from 'eventsource-parser';
 import { DOCUMENTATION_URLS, type PluginConfig } from './config';
 import { createApiError, toServiceError } from './error';
@@ -121,6 +121,7 @@ export const streamText = async (
   let text = '';
   let ended = false;
   let closed = false;
+  let undecoded: Data | undefined;
   let streamError: ServiceError | undefined;
   let errorEvent: Json | undefined;
 
@@ -170,10 +171,21 @@ export const streamText = async (
       new Promise((resolve) => {
         $http.streamRequest({
           ...request,
-          streamHandler: (chunk) => {
-            if (closed || streamError || !chunk.text) return;
-            if (body.length <= MAX_BODY_LENGTH) body += chunk.text;
-            parser.feed(chunk.text);
+          streamHandler: ({ text: chunk, rawData }) => {
+            if (closed || streamError) return;
+            // Bob decodes each chunk alone and gives no text when a chunk
+            // starts or ends inside a character.
+            if (undecoded) {
+              undecoded.appendData(rawData);
+              chunk = undecoded.toUTF8();
+            }
+            if (!chunk) {
+              undecoded ??= rawData;
+              return;
+            }
+            undecoded = undefined;
+            if (body.length <= MAX_BODY_LENGTH) body += chunk;
+            parser.feed(chunk);
           },
           handler: (result) => {
             closed = true;
@@ -193,7 +205,9 @@ export const streamText = async (
   if (!ended) {
     throw (
       findStreamError(asRecord(parseJson(body))) ??
-      createApiError('API 流式响应未正常完成')
+      createApiError(
+        '连接提前结束，译文可能不完整。如果每次都这样，请关闭流式输出',
+      )
     );
   }
   return text;
