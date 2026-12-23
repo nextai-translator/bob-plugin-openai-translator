@@ -63,7 +63,7 @@ Rejected:
 - `/models` is not a reliable check across compatible services, so a configured URL is validated with a small generation request. Claude validation accepts any `message`, because thinking can spend the whole validation budget before text appears.
 - MiniMax models that always think are validated without an output cap, because a small cap can end the response before any text.
 - OpenAI-compatible gateways define their own reasoning parameters, so only exact model IDs get one there. Gateways that speak the native Claude or Gemini format serve the same model under a `vendor/` prefix, which is ignored.
-- A truncated response is an error, not a partial translation. Known gap: a Chat Completions stream that ends without a `finish_reason` still counts as complete, because some compatible services never send one. That includes a connection dropped halfway when macOS reports no error, as described under [Bob's network behavior](#bobs-network-behavior).
+- A truncated response is an error, not a partial translation. A stream that closes without its format's end marker counts as truncated, because macOS can hide a dropped connection, as described under [Bob's network behavior](#bobs-network-behavior). For Chat Completions, either `finish_reason` or `[DONE]` is enough, because compatible services may omit one. A service that sends neither shows an error below its text and needs streaming turned off.
 - Gemini uses `generateContent` because each translation is independent; the Interactions API adds state the plugin does not need.
 
 Rejected:

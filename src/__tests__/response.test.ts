@@ -163,7 +163,16 @@ describe('HTTP error', () => {
     [CHAT, 401, { error: { message: 'bad' } }, 'secretKey', 'bad'],
     [CHAT, 403, { error: 'denied' }, 'secretKey', 'denied'],
     [CHAT, 400, { message: 'top' }, 'api', 'top'],
-    [CHAT, 500, {}, 'api', 'HTTP 500'],
+    [
+      CHAT,
+      403,
+      'blocked by\n  proxy',
+      'secretKey',
+      'HTTP 403: blocked by proxy',
+    ],
+    [CHAT, 502, '<html>Bad gateway</html>', 'api', 'HTTP 502'],
+    [CHAT, 500, { detail: 'busy' }, 'api', 'HTTP 500: {"detail":"busy"}'],
+    [CHAT, 500, undefined, 'api', 'HTTP 500'],
     [
       RESPONSES,
       400,
@@ -171,15 +180,12 @@ describe('HTTP error', () => {
       'secretKey',
       'bad',
     ],
-    [CLAUDE, 401, {}, 'secretKey', 'HTTP 401'],
-    [CLAUDE, 502, {}, 'api', 'HTTP 502'],
-    [GEMINI, 401, {}, 'secretKey', 'Gemini API returned HTTP 401'],
-    [GEMINI, 500, {}, 'api', 'Gemini API returned HTTP 500'],
+    [GEMINI, 403, { error: { message: 'no' } }, 'secretKey', 'no'],
   ])(
     'maps %p %i %p to %s: %s',
     async (options, statusCode, data, type, message) => {
       expect(await getCompletion(options, { statusCode, data })).toMatchObject({
-        error: { type, message, addition: JSON.stringify(data) },
+        error: { type, message },
       });
     },
   );

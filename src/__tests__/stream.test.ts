@@ -46,8 +46,7 @@ describe('streaming response', () => {
       RESPONSES,
       [responsesDelta('哈'), responsesDelta('哈'), RESPONSES_END],
     ],
-    // Compatible services may close the stream without a finish_reason
-    ['Chat Completions', CHAT, [chatDelta('哈'), chatDelta('哈')]],
+    ['Chat Completions', CHAT, [chatDelta('哈'), chatDelta('哈', 'stop')]],
     [
       'Messages',
       CLAUDE,
@@ -66,6 +65,14 @@ describe('streaming response', () => {
     expect(completion).toEqual({ result: textResult('哈哈') });
   });
 
+  it('accepts [DONE] from a service that sends no finish_reason', async () => {
+    const { completion } = await run(CHAT, [
+      sse(chatDelta('你好')),
+      'data: [DONE]\n\n',
+    ]);
+    expect(completion).toEqual({ result: textResult('你好') });
+  });
+
   it('parses events split at any point and ignores unknown fields', async () => {
     const text = `: ping\r\nx-vendor: a\r\nretry: later\r\n${sse(
       chatDelta('你'),
@@ -80,15 +87,19 @@ describe('streaming response', () => {
   it('shows only the text inside result tags', async () => {
     const { completion, streamed } = await run(
       { ...CHAT, customSystemPrompt: '' },
-      ['Note\n', '<res', 'ult>\n你', '好</re', 'sult>'].map((text) =>
-        sse(chatDelta(text)),
-      ),
+      [
+        ...['Note\n', '<res', 'ult>\n你', '好</re', 'sult>'].map((text) =>
+          sse(chatDelta(text)),
+        ),
+        'data: [DONE]\n\n',
+      ],
     );
     expect(streamed).toEqual(['你', '你好', '你好'].map(textResult));
     expect(completion).toEqual({ result: textResult('你好') });
   });
 
   it.each([
+    [CHAT, chatDelta('partial')],
     [RESPONSES, responsesDelta('partial')],
     [CLAUDE, claudeDelta('partial')],
     [GEMINI, geminiChunk('partial')],
@@ -206,6 +217,7 @@ describe('streaming HTTP error', () => {
       'secretKey',
       'bad',
     ],
+    [CHAT, 401, ['{"error":{"code":"401","message":"no"}}'], 'secretKey', 'no'],
     [RESPONSES, 429, ['{"error":{"message":"quota"}}'], 'api', 'quota'],
     [CHAT, 502, ['upstream\n  error\n'], 'api', 'HTTP 502: upstream error'],
     [CHAT, 502, ['a'.repeat(300)], 'api', `HTTP 502: ${'a'.repeat(200)}`],
