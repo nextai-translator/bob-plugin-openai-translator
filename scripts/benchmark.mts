@@ -2,41 +2,31 @@
 
 import path from 'node:path';
 import type { TextTranslateQuery } from '@bob-translate/types';
-import { getServiceAdapter } from '../src/adapter';
 import { parseOptions } from '../src/config';
-import { resolveModelControls } from '../src/utils/model-capabilities';
-import { extractResultText } from '../src/utils/result';
-import { SseStreamHandler } from '../src/utils/sse';
+import { translateText } from '../src/translate';
 
 const SAMPLES = 9;
-const ITERATIONS = 100_000;
+const TEXT_DELTAS = 200;
 
-const median = (values: number[]): number => {
-  const sorted = [...values].sort((left, right) => left - right);
-  return sorted[Math.floor(sorted.length / 2)];
-};
-
-const measure = (operation: () => void): number => {
-  for (let index = 0; index < 10_000; index += 1) operation();
-  const samples: number[] = [];
-  for (let sample = 0; sample < SAMPLES; sample += 1) {
+const measure = async (
+  iterations: number,
+  operation: () => unknown,
+): Promise<number> => {
+  const run = async () => {
     const start = Bun.nanoseconds();
-    for (let index = 0; index < ITERATIONS; index += 1) operation();
-    samples.push((Bun.nanoseconds() - start) / ITERATIONS);
-  }
-  return median(samples);
+    for (let index = 0; index < iterations; index += 1) {
+      const result = operation();
+      if (result instanceof Promise) await result;
+    }
+    return (Bun.nanoseconds() - start) / iterations;
+  };
+  await run();
+  const samples: number[] = [];
+  for (let sample = 0; sample < SAMPLES; sample += 1) samples.push(await run());
+  return samples.sort((left, right) => left - right)[Math.floor(SAMPLES / 2)];
 };
 
-const config = parseOptions({
-  apiKeys: 'benchmark-key',
-  apiUrl: '',
-  customModel: '',
-  customSystemPrompt: '',
-  model: 'gpt-6-luna',
-  reasoningMode: 'default',
-  stream: 'enable',
-});
-const adapter = getServiceAdapter(config);
+const options = { apiKeys: 'benchmark-key', reasoningMode: 'disable' };
 const query = {
   text: 'Benchmark translation',
   detectFrom: 'en',
@@ -44,41 +34,57 @@ const query = {
   onStream: () => {},
 } as unknown as TextTranslateQuery;
 
-const streamConfig = {
-  troubleshootingLink: '',
-  extractDelta: (data: Record<string, unknown>) =>
-    typeof data.delta === 'string' ? data.delta : null,
-  extractError: () => null,
-  isComplete: () => false,
-  displayText: (reply: string) => extractResultText(reply, false, ''),
-};
-const streamEvent =
-  'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"<result>x"}\n\n';
+const event = (data: object) => `data: ${JSON.stringify(data)}\n\n`;
+const delta = (text: string) =>
+  event({ type: 'response.output_text.delta', delta: text });
+const streamChunks = [
+  delta('<result>'),
+  ...Array.from({ length: TEXT_DELTAS }, () => delta('word ')),
+  delta('</result>'),
+  event({ type: 'response.completed', response: { status: 'completed' } }),
+];
+
+// Bob's transport, answering at once so that only the plugin's work is timed.
+Object.assign(globalThis, {
+  $http: {
+    request: async () => ({
+      data: {
+        output: [
+          { type: 'message', content: [{ type: 'output_text', text: 'x' }] },
+        ],
+      },
+      response: { statusCode: 200 },
+    }),
+    streamRequest: (
+      request: Parameters<(typeof $http)['streamRequest']>[0],
+    ) => {
+      for (const text of streamChunks) {
+        request.streamHandler?.({ text, rawData: {} as never });
+      }
+      request.handler?.({ response: { statusCode: 200 } } as never);
+    },
+  },
+});
+
+const regularConfig = parseOptions({ ...options, stream: 'disable' });
+const streamConfig = parseOptions(options);
+for (const config of [regularConfig, streamConfig]) {
+  const completion = await translateText(config, query);
+  if ('error' in completion) throw new Error(completion.error.message);
+}
 
 const results = {
-  capabilityResolution: measure(() => {
-    resolveModelControls('openai', 'gpt-6-luna', 'disable');
-  }),
-  providerConstruction: measure(() => {
-    getServiceAdapter(config);
-  }),
-  requestConstruction: measure(() => {
-    adapter.buildRequestBody(query);
-  }),
-  streamEventParsing: measure(() => {
-    new SseStreamHandler(streamConfig, query).feed(streamEvent);
-  }),
+  'option parsing': await measure(100_000, () => parseOptions(options)),
+  'regular translation': await measure(100_000, () =>
+    translateText(regularConfig, query),
+  ),
+  [`streamed translation, ${TEXT_DELTAS} text deltas`]: await measure(500, () =>
+    translateText(streamConfig, query),
+  ),
 };
-
-const bundlePath = path.resolve(import.meta.dir, '../dist/main.js');
-const bundleFile = Bun.file(bundlePath);
-const bundleBytes = (await bundleFile.exists()) ? bundleFile.size : null;
-
 for (const [name, nanoseconds] of Object.entries(results)) {
   console.log(`${name}: ${nanoseconds.toFixed(1)} ns/op`);
 }
-console.log(
-  bundleBytes === null
-    ? 'bundle: not built'
-    : `bundle: ${bundleBytes.toLocaleString('en-US')} bytes`,
-);
+
+const bundle = Bun.file(path.resolve(import.meta.dir, '../dist/main.js'));
+console.log(`bundle: ${bundle.size.toLocaleString('en-US')} bytes`);

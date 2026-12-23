@@ -7,12 +7,10 @@ export const RESULT_OPEN = '<result>';
 const RESULT_CLOSE = '</result>';
 
 const withoutPartialClose = (text: string): string => {
-  for (let length = RESULT_CLOSE.length - 1; length > 0; length--) {
-    if (text.endsWith(RESULT_CLOSE.slice(0, length))) {
-      return text.slice(0, -length);
-    }
-  }
-  return text;
+  const start = text.lastIndexOf('<');
+  return start !== -1 && RESULT_CLOSE.startsWith(text.slice(start))
+    ? text.slice(0, start)
+    : text;
 };
 
 // Leading blank lines go, but the first line keeps its indentation, which can
@@ -51,18 +49,19 @@ export const extractResultText = (
     return trimBlock(complete ? body : withoutPartialClose(body));
   }
 
-  const blocks = body.split(RESULT_OPEN).map((part) => {
-    const end = part.indexOf(RESULT_CLOSE);
-    return end === -1
-      ? { closed: false, text: trimBlock(withoutPartialClose(part)) }
-      : { closed: true, text: trimBlock(part.slice(0, end)) };
-  });
+  let closedText = '';
+  let openText = '';
+  for (const block of body.split(RESULT_OPEN)) {
+    const end = block.indexOf(RESULT_CLOSE);
+    if (end === -1) {
+      openText = trimBlock(withoutPartialClose(block)) || openText;
+    } else {
+      closedText = trimBlock(block.slice(0, end)) || closedText;
+    }
+  }
   // A closed block stays the answer until a later block closes, so neither a
   // correction still being written nor an unfinished one replaces it.
-  const nonEmpty = blocks.filter((block) => block.text.trim()).reverse();
-  return (
-    nonEmpty.find((block) => block.closed)?.text ?? nonEmpty[0]?.text ?? ''
-  );
+  return closedText || openText;
 };
 
 // Bob 1.21.0+ renders `content`; earlier versions read `toParagraphs`.

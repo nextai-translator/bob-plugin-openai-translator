@@ -1,30 +1,25 @@
 import type { PluginValidate, TextTranslate } from '@bob-translate/types';
-import { getServiceAdapter } from './adapter';
-import { parseOptions, selectApiKey } from './config';
+import { parseOptions } from './config';
+import { toServiceError } from './error';
 import { supportLanguageList } from './lang';
-import { handleGeneralError, handleValidateError } from './utils/error';
+import { translateText } from './translate';
+import { validateConnection } from './validate';
 
 export const translate: TextTranslate = (query) => {
   try {
-    const config = parseOptions($option);
-    const adapter = getServiceAdapter(config);
-    void adapter
-      .translate(query, selectApiKey(config.apiKeys))
-      .catch((error: unknown) => handleGeneralError(query, error));
+    void translateText(parseOptions($option), query).then((completion) =>
+      query.onCompletion(completion),
+    );
   } catch (error) {
-    handleGeneralError(query, error);
+    query.onCompletion({ error: toServiceError(error) });
   }
 };
 
 export const pluginValidate: PluginValidate = (completion) => {
   try {
-    const config = parseOptions($option);
-    const adapter = getServiceAdapter(config);
-    void adapter
-      .testApiConnection(selectApiKey(config.apiKeys), completion)
-      .catch((error: unknown) => handleValidateError(completion, error));
+    void validateConnection(parseOptions($option)).then(completion);
   } catch (error) {
-    handleValidateError(completion, error);
+    completion({ result: false, error: toServiceError(error) });
   }
 };
 
