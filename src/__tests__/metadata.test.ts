@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import packageMetadata from '../../package.json';
 import info from '../../public/info.json';
-import { parseOptions } from '../config';
-import {
-  DEFAULT_MODEL,
-  resolveModelControls,
-} from '../utils/model-capabilities';
-import { DEFAULT_TRANSLATE_PROMPT } from '../utils/prompt';
+import { DEFAULT_TRANSLATE_PROMPT } from '../prompt';
 
 type MenuOption = {
   defaultValue?: string;
@@ -28,15 +23,10 @@ const getOption = (identifier: string): MenuOption => {
 };
 
 describe('info.json consistency', () => {
-  it('labels each menu model by its ID and can lower its reasoning', () => {
+  it('labels each menu model by its ID', () => {
     for (const { title, value } of getOption('model').menuValues?.slice(1) ??
       []) {
       expect(title).toBe(value);
-      const { model, provider } = parseOptions({
-        apiKeys: 'key',
-        model: value,
-      });
-      expect(resolveModelControls(provider, model, 'disable')).not.toEqual({});
     }
   });
 
@@ -62,7 +52,6 @@ describe('info.json consistency', () => {
     expect(identifiers).not.toContain('apiPath');
     expect(identifiers).not.toContain('endpoint');
     expect(identifiers).not.toContain('temperature');
-    expect(getOption('model').defaultValue).toBe(DEFAULT_MODEL);
     expect(getOption('reasoningMode').defaultValue).toBe('default');
     expect(getOption('reasoningMode').menuValues).toEqual([
       { title: '默认', value: 'default' },

@@ -29,20 +29,22 @@ Read the [architecture notes](../docs/architecture.md) before changing settings,
 | --- | --- |
 | Settings shown in Bob | `public/info.json`, `src/config.ts` |
 | Built-in models | `public/info.json` |
-| Reasoning settings | `src/utils/model-capabilities.ts` |
-| Prompt behavior | `src/utils/prompt.ts` |
-| Provider request or response format | `src/adapter/` |
-| Cancellation, completion, or SSE handling | `src/adapter/base.ts`, `src/utils/sse.ts` |
+| API URL, official endpoint, and provider selection | `src/config.ts` |
+| Reasoning settings | `src/reasoning.ts` |
+| Prompt behavior | `src/prompt.ts`, `src/result.ts` |
+| Provider request or response format | `src/protocols.ts` |
+| Connection validation | `src/validate.ts` |
+| Cancellation, completion, or SSE handling | `src/main.ts`, `src/translate.ts`, `src/transport.ts` |
 | User guidance | `README.md`, `docs/configuration_manual_*.md` |
 
-The menu lists two models per provider: the most efficient current one and the next tier above it. To change it, edit the sorted menu in `public/info.json` and give the model its lowest reasoning setting in `src/utils/model-capabilities.ts`, taken from the provider's current API documentation. Keep the settings of models that leave the menu, because saved configurations still name them. Start from these pages:
+The menu lists two models per provider: the most efficient current one and the next tier above it. To change it, edit the sorted menu in `public/info.json` and give the model its lowest reasoning setting in `src/reasoning.ts`, taken from the provider's current API documentation. Keep the settings of models that leave the menu, because saved configurations still name them. Start from these pages:
 
 - [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview) and [effort](https://platform.claude.com/docs/en/build-with-claude/effort)
 - [Gemini models](https://aistudio.google.com/docs/models) and [thinking levels](https://aistudio.google.com/docs/thinking.md?generate-content=true)
 - [MiniMax models](https://platform.minimax.io/docs/guides/text-models-matrix) and [pricing, which marks legacy models](https://platform.minimax.io/docs/guides/pricing-paygo)
 - [OpenAI models](https://developers.openai.com/api/docs/models) and [deprecations](https://developers.openai.com/api/docs/deprecations)
 
-When adding a provider, keep its URL, authentication, payload, response, error, streaming, and validation behavior in one adapter. Reuse the shared transport and keep provider selection internal unless a documented provider contract requires a different boundary.
+When adding a provider, select it and its official endpoint in `src/config.ts`. Keep its authentication and its request, response, error, and streaming formats in the object for its wire protocol in `src/protocols.ts`; `src/validate.ts` chooses the validation request and decides which response passes. Reuse the shared transport and keep provider selection internal unless a documented provider contract requires a different boundary.
 
 ## Validate the change
 
@@ -64,7 +66,7 @@ bun run package
 
 This command builds the plugin, checks Bob runtime compatibility, and creates `dist/openai-translator-dev.bobplugin`. Its generated version extends the repository version only inside the archive, so repeated local builds can be installed without consuming the next stable version. Install it in Bob and verify the affected settings and behavior. Changes to request handling require one streaming and one non-streaming translation.
 
-Run `bun run benchmark` when a change can affect a local hot path or bundle size. Live-provider cases are part of `bun run test` but stay skipped unless `RUN_LIVE_TESTS=1` and the corresponding API Key are explicitly supplied. Tests must never read local credential files.
+Run `bun run benchmark` when a change can affect a local hot path or bundle size. `bun run test` never contacts a provider: tests replace Bob's `$http`, call the plugin's exported functions, and must not read local credential files.
 
 ## Open the pull request
 

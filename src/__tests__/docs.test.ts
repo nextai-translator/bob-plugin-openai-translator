@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import info from '../../public/info.json';
-import {
-  DEFAULT_POLISH_PROMPT,
-  DEFAULT_TRANSLATE_PROMPT,
-} from '../utils/prompt';
+import { DEFAULT_POLISH_PROMPT, DEFAULT_TRANSLATE_PROMPT } from '../prompt';
 
 const read = (relativePath: string): Promise<string> =>
   Bun.file(new URL(`../../${relativePath}`, import.meta.url)).text();
