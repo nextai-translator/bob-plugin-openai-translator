@@ -1,13 +1,11 @@
 import type { ServiceError } from '@bob-translate/types';
 import type { ApiProtocol, PluginConfig } from './config';
-import { createApiError, createUnfinishedError } from './error';
+import { createApiError, createUnfinishedError, REQUEST_FAILED } from './error';
 import { asRecord, asString, getPath, isRecord, type Json } from './json';
 import type { Prompts } from './prompt';
 import { getLowestReasoning } from './reasoning';
 
 export interface Protocol {
-  /** The API's name in error messages. */
-  name: string;
   /** Present only when requests do not go to the configured endpoint itself. */
   getUrl?(config: PluginConfig, stream: boolean): string;
   createAuthHeaders(config: PluginConfig): Record<string, string>;
@@ -35,32 +33,28 @@ const isOpenAiAuthError = (error: Json): boolean =>
   asString(error.code).includes('api_key') ||
   /authentication|permission/.test(asString(error.type));
 
-const createOpenAiError = (
-  error: Json,
-  defaultMessage: string,
-): ServiceError => {
+const createOpenAiError = (error: Json): ServiceError => {
   const addition = ['code', 'type', 'param']
     .filter((field) => asString(error[field]))
     .map((field) => `${field}: ${error[field]}`)
     .join(', ');
   return {
     type: isOpenAiAuthError(error) ? 'secretKey' : 'api',
-    message: asString(error.message) || defaultMessage,
+    message: asString(error.message) || REQUEST_FAILED,
     ...(addition && { addition }),
   };
 };
 
 const findOpenAiError = ({ error }: Json): ServiceError | undefined =>
-  isRecord(error) ? createOpenAiError(error, 'API request failed') : undefined;
+  isRecord(error) ? createOpenAiError(error) : undefined;
 
 const findResponsesError = (data: Json): ServiceError | undefined => {
-  const defaultMessage = 'Responses API request failed';
-  if (data.type === 'error') return createOpenAiError(data, defaultMessage);
+  if (data.type === 'error') return createOpenAiError(data);
 
   // Stream events wrap the response object that a regular request returns.
   const response = isRecord(data.response) ? data.response : data;
   if (data.type === 'response.failed' || response.status === 'failed') {
-    return createOpenAiError(asRecord(response.error), defaultMessage);
+    return createOpenAiError(asRecord(response.error));
   }
   if (data.type === 'response.incomplete' || response.status === 'incomplete') {
     const reason = asString(getPath(response, 'incomplete_details', 'reason'));
@@ -72,7 +66,6 @@ const findResponsesError = (data: Json): ServiceError | undefined => {
 };
 
 const responses: Protocol = {
-  name: 'Responses API',
   createAuthHeaders: createOpenAiAuthHeaders,
   createBody: ({ model, stream }, { system, user }) => ({
     model,
@@ -137,7 +130,6 @@ const splitMiniMaxReasoning = ({ provider }: PluginConfig): Json =>
   provider === 'minimax' ? { reasoning_split: true } : {};
 
 const chatCompletions: Protocol = {
-  name: 'Chat Completions API',
   createAuthHeaders: createOpenAiAuthHeaders,
   createBody: (config, { system, user }) => ({
     model: config.model,
@@ -181,7 +173,7 @@ const createAnthropicError = (value: unknown): ServiceError => {
       type === 'authentication_error' || type === 'permission_error'
         ? 'secretKey'
         : 'api',
-    message: asString(error.message) || 'Messages API request failed',
+    message: asString(error.message) || REQUEST_FAILED,
     ...(type && { addition: `type: ${type}` }),
   };
 };
@@ -194,7 +186,6 @@ const findAnthropicStop = (reason: unknown): ServiceError | undefined =>
     : undefined;
 
 const messages: Protocol = {
-  name: 'Messages API',
   createAuthHeaders: ({ apiKey }) => ({
     'anthropic-version': '2026-10-21',
     'x-api-key': apiKey,
@@ -248,10 +239,7 @@ const findGeminiError = (data: Json): ServiceError | undefined => {
   }
 
   const status = asString(data.error.status);
-  const message =
-    typeof data.error.message === 'string'
-      ? data.error.message
-      : 'Gemini API error';
+  const message = asString(data.error.message) || REQUEST_FAILED;
   return {
     type:
       status === 'UNAUTHENTICATED' ||
@@ -272,7 +260,6 @@ const readGeminiText = (data: Json): string => {
 };
 
 const generateContent: Protocol = {
-  name: 'Gemini API',
   getUrl: ({ endpoint, model }, stream) => {
     const [path, ...query] = endpoint.split('?');
     const operation = stream ? 'streamGenerateContent' : 'generateContent';
