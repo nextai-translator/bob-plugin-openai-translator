@@ -157,8 +157,8 @@ describe('streaming response', () => {
     ],
     [
       CHAT,
-      [chatDelta('partial'), chatDelta('', 'insufficient_system_resource')],
-      { type: 'api', message: 'API 响应未完成：insufficient_system_resource' },
+      [chatDelta('partial'), chatDelta('', 'network_error')],
+      { type: 'api', message: 'API 响应未完成：network_error' },
     ],
     [
       CHAT,

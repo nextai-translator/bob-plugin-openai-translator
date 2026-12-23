@@ -108,14 +108,18 @@ const responses: Protocol = {
   },
 };
 
-// DeepSeek and Mistral add their own reasons to OpenAI's two.
+// OpenAI documents two reasons; DeepSeek, GLM, and Mistral add their own. An
+// unknown reason passes, because failing would discard a complete translation.
 const UNFINISHED_REASONS = [
   'aborted',
   'content_filter',
   'error',
   'insufficient_system_resource',
   'length',
+  'model_context_window_exceeded',
   'model_length',
+  'network_error',
+  'sensitive',
 ];
 
 const findChatError = (data: Json): ServiceError | undefined => {
