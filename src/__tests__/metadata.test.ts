@@ -2,12 +2,18 @@ import { describe, expect, it } from 'bun:test';
 import info from '../../public/info.json';
 import { DEFAULT_POLISH_PROMPT, DEFAULT_TRANSLATE_PROMPT } from '../prompt';
 
+// Bob requires numeric heights; the type makes any other value fail lint.
+const options: Array<{
+  identifier: string;
+  textConfig?: { height?: number };
+}> = info.options;
+
 const read = (path: string): Promise<string> =>
   Bun.file(new URL(`../../${path}`, import.meta.url)).text();
 
 describe('copies outside the code', () => {
   it('shows the default prompt as a placeholder, never as a default', () => {
-    const option = info.options.find(
+    const option = options.find(
       ({ identifier }) => identifier === 'customSystemPrompt',
     );
     expect(option).not.toHaveProperty('defaultValue');

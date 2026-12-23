@@ -94,13 +94,18 @@ describe('translation request', () => {
     expect(request.cancelSignal).toBe(cancelSignal);
   });
 
-  it('works with only an API key', async () => {
-    const request = await captureRequest({});
-    expect(request.url).toBe('https://api.openai.com/v1/responses');
-    expect(request.body).toMatchObject({
-      model: info.options.find(({ identifier }) => identifier === 'model')
-        ?.defaultValue,
-    });
+  it('works with only an API key and the defaults shown in Bob', async () => {
+    const shown = Object.fromEntries(
+      info.options.map(({ identifier, defaultValue = '' }) => [
+        identifier,
+        defaultValue,
+      ]),
+    );
+    const { url, body } = await captureRequest({ ...shown, apiKeys: 'key' });
+    expect(url).toBe('https://api.openai.com/v1/responses');
+    expect(body).toMatchObject({ model: shown.model, stream: true });
+    expect(body).not.toHaveProperty('reasoning');
+    expect((await captureRequest({})).body).toEqual(body);
   });
 
   it.each([
