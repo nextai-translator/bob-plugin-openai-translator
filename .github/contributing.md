@@ -79,7 +79,11 @@ Model behavior varies between runs, so it is measured by hand instead of in `bun
 EVAL_API_KEY=... bun run eval --model claude-haiku-5-5
 ```
 
-The provider charges for every request, one per case and run; a failed request is reported, not retried. `--api-url`, `--reasoning`, `--runs`, and `--set` change the target and the sample. Compare failure rates with the same command on the default branch, and read the printed replies: the script flags only errors, replies that still contain the source, and the wrong script. Before trusting a new or changed case, run it once with a prompt known to fail. When a translation fails in real use, add a rewritten case of the same kind rather than the original text.
+The provider charges for every request, one per case and run. The script reports failed requests without retrying them. `--api-url`, `--reasoning`, `--runs`, and `--set` change the target and the sample.
+
+Compare failure rates with the same command on the default branch. The script flags errors, replies in an unexpected writing system, and translations that include the whole source. For polishing, set `needsCorrection: true` only when the wording needs a fix. An unchanged reply then counts as a missed correction, even if the model added or removed whitespace around the passage. Read each reply to check that the model did the task and preserved the meaning.
+
+Before trusting a new or changed case, run it once with a prompt known to fail. When a translation fails in real use, add a rewritten case of the same kind rather than the original text.
 
 ## Open the pull request
 

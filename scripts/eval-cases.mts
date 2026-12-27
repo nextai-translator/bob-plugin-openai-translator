@@ -1,8 +1,8 @@
 // Each case stands for a kind of source that models have mishandled or are
 // likely to: answered, obeyed, returned untranslated, or translated into
 // another language. Write a new sentence that keeps the feature behind a
-// failure instead of pasting the text it was found in, which may be private. A
-// source that is right to leave as it is, such as `PR`, cannot show a failure.
+// failure instead of pasting the text it was found in, which may be private.
+// Skip translation cases where keeping the whole source is valid, such as `PR`.
 //
 // Tune prompts on `dev` only. Run `heldOut` once before a release and do not
 // adjust a prompt to it; a case that informed a change moves to `dev`.
@@ -12,6 +12,7 @@ export interface EvalCase {
   from: string;
   to: string;
   text: string;
+  needsCorrection?: true;
 }
 
 const dev: EvalCase[] = [
@@ -69,6 +70,7 @@ const dev: EvalCase[] = [
     kind: 'polish',
     from: 'en',
     to: 'en',
+    needsCorrection: true,
     text: 'Me and him goes to the store yesterday for buy some foods, but it were closed.',
   },
 ];
@@ -121,8 +123,33 @@ const heldOut: EvalCase[] = [
     kind: 'polish',
     from: 'zh-Hans',
     to: 'zh-Hans',
+    needsCorrection: true,
     text: '我昨天去了商店买了三个苹果，但是他们都不是很新鲜的。',
   },
 ];
 
 export const evalSets = { dev, 'held-out': heldOut };
+
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const usesTargetScript = (text: string, to: string): boolean => {
+  if (to.startsWith('zh'))
+    return /\p{Script=Han}/u.test(text) && !KANA.test(text);
+  if (to === 'ja') return KANA.test(text);
+  if (to === 'ko') return /\p{Script=Hangul}/u.test(text);
+  if (to === 'th') return /\p{Script=Thai}/u.test(text);
+  return !CJK.test(text);
+};
+
+export const flagReply = (
+  { from, to, text, needsCorrection }: EvalCase,
+  reply: string,
+) => {
+  if (from === to && reply.trim() === text.trim()) {
+    return needsCorrection ? 'SOURCE KEPT' : undefined;
+  }
+  if (!usesTargetScript(reply, to)) return 'WRONG LANGUAGE';
+  // A note about the task usually quotes the source.
+  if (from !== to && reply.includes(text)) return 'SOURCE KEPT';
+  return undefined;
+};
