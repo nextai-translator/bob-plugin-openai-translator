@@ -145,7 +145,7 @@ export const flagReply = (
   { from, to, text, needsCorrection }: EvalCase,
   reply: string,
 ) => {
-  if (from === to && reply === text) {
+  if (from === to && reply.trim() === text.trim()) {
     return needsCorrection ? 'SOURCE KEPT' : undefined;
   }
   if (!usesTargetScript(reply, to)) return 'WRONG LANGUAGE';

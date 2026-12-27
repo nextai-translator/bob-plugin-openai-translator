@@ -17,6 +17,7 @@ describe('source retention', () => {
       needsCorrection: true,
     };
     expect(flagReply(passage, passage.text)).toBe('SOURCE KEPT');
+    expect(flagReply(passage, ` ${passage.text}\n`)).toBe('SOURCE KEPT');
     expect(flagReply(passage, 'The box holds two cups.')).toBeUndefined();
   });
 
