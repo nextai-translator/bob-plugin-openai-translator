@@ -11,7 +11,7 @@ import type {
 } from '@bob-translate/types';
 import { parseOptions } from '../src/config';
 import { translateText } from '../src/translate';
-import { type EvalCase, evalSets } from './eval-cases.mts';
+import { type EvalCase, evalSets, flagReply } from './eval-cases.mts';
 
 const CONCURRENCY = 8;
 
@@ -71,53 +71,40 @@ Object.assign(globalThis, {
   },
 });
 
-const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
-const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
-const usesTargetScript = (text: string, to: string): boolean => {
-  if (to.startsWith('zh'))
-    return /\p{Script=Han}/u.test(text) && !KANA.test(text);
-  if (to === 'ja') return KANA.test(text);
-  if (to === 'ko') return /\p{Script=Hangul}/u.test(text);
-  if (to === 'th') return /\p{Script=Thai}/u.test(text);
-  return !CJK.test(text);
-};
-
-// These checks find only what a program can be sure of. A fluent answer, or
-// one Latin-script language in place of another, shows up only when someone
-// reads the replies printed below each case.
-const judge = async ({ from, to, text }: EvalCase): Promise<string> => {
+const judge = async (evalCase: EvalCase) => {
+  const { from, to, text } = evalCase;
   const query = { text, detectFrom: from, detectTo: to, onStream: () => {} };
   const completion = await translateText(
     config,
     query as unknown as TextTranslateQuery,
   );
-  if ('error' in completion) return `ERROR ${completion.error.message}`;
+  if ('error' in completion) {
+    return { flag: 'ERROR', reply: completion.error.message };
+  }
   const { toParagraphs = [] } = completion.result as TextTranslateResult;
   const reply = toParagraphs.join('\n');
-  if (!usesTargetScript(reply, to)) return `WRONG LANGUAGE ${reply}`;
-  // A note about the task usually quotes the source.
-  if (from !== to && reply.includes(text)) return `SOURCE KEPT ${reply}`;
-  return reply;
+  return { flag: flagReply(evalCase, reply), reply };
 };
 
 const jobs = cases.flatMap((evalCase, index) =>
   Array.from({ length: runs }, () => ({ evalCase, index })),
 );
 const replies: string[][] = cases.map(() => []);
+let flagged = 0;
 await Promise.all(
   Array.from({ length: CONCURRENCY }, async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
-      replies[job.index].push(await judge(job.evalCase));
+      const { flag, reply } = await judge(job.evalCase);
+      if (flag) flagged++;
+      replies[job.index].push(flag ? `${flag} ${reply}` : reply);
     }
   }),
 );
 
-let flagged = 0;
 for (const [index, { kind, from, to, text }] of cases.entries()) {
   console.log(`\n[${kind}] ${from} -> ${to}: ${JSON.stringify(text)}`);
   const counts = Map.groupBy(replies[index], (reply) => reply);
   for (const [reply, { length }] of counts) {
-    if (/^(?:ERROR|SOURCE KEPT|WRONG LANGUAGE) /.test(reply)) flagged += length;
     console.log(`  ${length}x ${JSON.stringify(reply)}`);
   }
 }
