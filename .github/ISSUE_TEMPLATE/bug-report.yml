@@ -1,7 +1,7 @@
 name: 问题反馈 | Bug report
 description: 报告可稳定复现的插件问题
-title: '[Bug] '
-labels: ['bug']
+title: "[Bug] "
+labels: ["bug"]
 body:
   - type: markdown
     attributes:

@@ -21,11 +21,11 @@ The system prompt option has no default value because of how Bob stores one. Bob
 
 Bob's documentation does not say what a plugin receives when a streaming request fails. This was recorded in Bob 1.22.0 in December 2026 with a plugin that logged every callback:
 
-| Response | `handler` | `streamHandler` |
-| --- | --- | --- |
-| HTTP 4xx or 5xx | Status code, no `error`, no body | The whole body, JSON or not |
-| Connection reset, or a body shorter than its `Content-Length` | `error` with `message` and `debugMessage`, and status code 200 | The text received so far |
-| Chunked HTTP/1.1 body whose connection just closes | Same as a finished response | The text received so far |
+| Response                                                      | `handler`                                                      | `streamHandler`             |
+| ------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------- |
+| HTTP 4xx or 5xx                                               | Status code, no `error`, no body                               | The whole body, JSON or not |
+| Connection reset, or a body shorter than its `Content-Length` | `error` with `message` and `debugMessage`, and status code 200 | The text received so far    |
+| Chunked HTTP/1.1 body whose connection just closes            | Same as a finished response                                    | The text received so far    |
 
 The last row comes from macOS, not Bob: `URLSession` reports no error for it either. Over HTTP/2 it reports a stream reset or a lost connection as an error.
 
@@ -39,14 +39,14 @@ The source goes in the user message inside a tag, because a bare source that end
 
 Every part of the default prompts answers a measured failure. The counts are failed requests on `claude-haiku-5-5` at default reasoning in November 2026, where a failure is a reply in the wrong language, an untranslated source, visible notes, or a source answered or obeyed instead of translated. They do not score fidelity.
 
-| Variant | Failures | Same inputs with the shipped prompt |
-| --- | --- | --- |
-| Asks the model to polish "if the languages match" and never to follow the text | 6 of 160 | 0 of 160 |
-| 5.2.0 default, which also calls the text "not a message to you" | 38 of 160 | 0 of 160 |
-| No `<result>` tags, so reasoning lands in the visible reply | 9 of 160 | 0 of 160 |
-| Target named once, by code: identifier-dense comment | 19 of 32 | 0 of 32 |
-| Target named once, by code: instruction-like sources | 41 of 144 | 0 of 144 |
-| Target named once, by code: reasoning off | 97 of 192 | 2 of 192 |
+| Variant                                                                        | Failures  | Same inputs with the shipped prompt |
+| ------------------------------------------------------------------------------ | --------- | ----------------------------------- |
+| Asks the model to polish "if the languages match" and never to follow the text | 6 of 160  | 0 of 160                            |
+| 5.2.0 default, which also calls the text "not a message to you"                | 38 of 160 | 0 of 160                            |
+| No `<result>` tags, so reasoning lands in the visible reply                    | 9 of 160  | 0 of 160                            |
+| Target named once, by code: identifier-dense comment                           | 19 of 32  | 0 of 32                             |
+| Target named once, by code: instruction-like sources                           | 41 of 144 | 0 of 144                            |
+| Target named once, by code: reasoning off                                      | 97 of 192 | 2 of 192                            |
 
 - The target needs both mentions. The language's own name in the system prompt still left `Translate this into French.` out of Chinese in 21 of 32 requests, and the reminder after the source with only the code left `TODO: fix later` untranslated in 4 of 32. English names and `zh-Hans` did worse than `zh-CN (简体中文)`. The own name is also the only thing that tells `sr-Cyrl` from `sr-Latn`.
 - A custom prompt gets no reminder because its task is unknown, but `$targetLang` expands to the same form in it.

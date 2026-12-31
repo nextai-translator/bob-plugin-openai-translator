@@ -20,12 +20,12 @@ A key is sent only to the resolved API URL. The plugin does not log keys or requ
 
 With an empty API URL, the model selects the official API:
 
-| Model | Official API |
-| --- | --- |
-| `claude-*` | Claude Messages API |
-| `gemini-*` | Gemini GenerateContent API |
-| `gpt-*` or any other model | OpenAI Responses API |
-| `MiniMax-*` | MiniMax Chat Completions API |
+| Model                      | Official API                 |
+| -------------------------- | ---------------------------- |
+| `claude-*`                 | Claude Messages API          |
+| `gemini-*`                 | Gemini GenerateContent API   |
+| `gpt-*` or any other model | OpenAI Responses API         |
+| `MiniMax-*`                | MiniMax Chat Completions API |
 
 After selecting Custom model, enter the model ID accepted by the API. An OpenAI-compatible API may use a namespaced ID such as `openai/...`; follow the service documentation. Azure OpenAI uses a deployment name.
 
@@ -35,12 +35,12 @@ The API URL may be empty. An empty value uses the official endpoint selected by 
 
 For a third-party API service, enter the full request URL. The URL ending selects the request format and the authentication header:
 
-| URL ending | Request format | Authentication header |
-| --- | --- | --- |
+| URL ending          | Request format          | Authentication header   |
+| ------------------- | ----------------------- | ----------------------- |
 | `/chat/completions` | OpenAI Chat Completions | `Authorization: Bearer` |
-| `/messages` | Claude Messages | `x-api-key` |
-| `/models` | Gemini GenerateContent | `x-goog-api-key` |
-| `/responses` | OpenAI Responses | `Authorization: Bearer` |
+| `/messages`         | Claude Messages         | `x-api-key`             |
+| `/models`           | Gemini GenerateContent  | `x-goog-api-key`        |
+| `/responses`        | OpenAI Responses        | `Authorization: Bearer` |
 
 For the Gemini format, end the URL at `/models`; the plugin appends the model and operation.
 
@@ -73,9 +73,9 @@ The plugin returns the result to Bob as Markdown. Bob 1.21.0 and later on macOS 
 
 By default, the plugin omits reasoning controls and lets the model decide.
 
-| Setting | Behavior |
-| --- | --- |
-| Default | Omit reasoning controls and use the model default |
+| Setting | Behavior                                                          |
+| ------- | ----------------------------------------------------------------- |
+| Default | Omit reasoning controls and use the model default                 |
 | Disable | Disable reasoning where supported; otherwise use the lowest level |
 
 Disable sends a reasoning control only to models with verified support. Unknown models receive no reasoning field. Support varies between third-party APIs; use Default if the service rejects the field.
