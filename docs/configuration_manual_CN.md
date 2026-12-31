@@ -20,12 +20,12 @@ Key 只会发送到最终使用的 API URL。插件不会记录 Key 或请求头
 
 API URL 留空时，插件按模型自动选择官方 API：
 
-| 模型 | 使用的官方 API |
-| --- | --- |
-| `claude-*` | Claude Messages API |
-| `gemini-*` | Gemini GenerateContent API |
-| `gpt-*` 或其他模型 | OpenAI Responses API |
-| `MiniMax-*` | MiniMax Chat Completions API |
+| 模型               | 使用的官方 API               |
+| ------------------ | ---------------------------- |
+| `claude-*`         | Claude Messages API          |
+| `gemini-*`         | Gemini GenerateContent API   |
+| `gpt-*` 或其他模型 | OpenAI Responses API         |
+| `MiniMax-*`        | MiniMax Chat Completions API |
 
 选择「自定义模型」后，填写 API 实际接受的模型 ID。OpenAI 兼容 API 可能使用带命名空间的模型 ID，例如 `openai/...`，应以服务文档为准。Azure OpenAI 使用部署名。
 
@@ -35,12 +35,12 @@ API URL 可留空。留空时使用模型对应的官方地址。
 
 使用第三方 API 服务时填写完整请求 URL。插件根据地址结尾选择请求格式和认证请求头：
 
-| 地址结尾 | 请求格式 | 认证请求头 |
-| --- | --- | --- |
+| 地址结尾            | 请求格式                | 认证请求头              |
+| ------------------- | ----------------------- | ----------------------- |
 | `/chat/completions` | OpenAI Chat Completions | `Authorization: Bearer` |
-| `/messages` | Claude Messages | `x-api-key` |
-| `/models` | Gemini GenerateContent | `x-goog-api-key` |
-| `/responses` | OpenAI Responses | `Authorization: Bearer` |
+| `/messages`         | Claude Messages         | `x-api-key`             |
+| `/models`           | Gemini GenerateContent  | `x-goog-api-key`        |
+| `/responses`        | OpenAI Responses        | `Authorization: Bearer` |
 
 Gemini 格式的地址填到 `/models` 为止，插件会补上模型和操作名。
 
@@ -73,9 +73,9 @@ Gemini 格式的地址填到 `/models` 为止，插件会补上模型和操作�
 
 默认情况下，插件不发送推理控制参数，由模型决定。
 
-| 选项 | 行为 |
-| --- | --- |
-| 默认 | 不发送推理控制参数，使用模型默认设置 |
+| 选项 | 行为                                       |
+| ---- | ------------------------------------------ |
+| 默认 | 不发送推理控制参数，使用模型默认设置       |
 | 关闭 | 支持关闭时禁用；无法完全关闭时使用最低档位 |
 
 「关闭」只会向已确认支持该设置的模型发送参数。未知模型不会收到推理参数。第三方 API 对这些参数的支持程度不同；如果服务不支持，使用「默认」。

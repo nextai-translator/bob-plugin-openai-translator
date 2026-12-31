@@ -1,7 +1,7 @@
 name: "Feature"
 description: "Add new feature, improve code, and more"
-title: '[Feature] “请输入标题，不要留空 - Please enter a title, do not leave it blank.}}”'
-labels: [ "enhancement" ]
+title: "[Feature] “请输入标题，不要留空 - Please enter a title, do not leave it blank.}}”"
+labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
@@ -59,4 +59,3 @@ body:
   - type: markdown
     attributes:
       value: "非常感谢您的功能建议！Thank you very much for your feature proposal!"
-
