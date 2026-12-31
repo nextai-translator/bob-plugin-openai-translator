@@ -2,26 +2,16 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended",
+    "group:all",
     ":pinVersions",
-    "helpers:pinGitHubActionDigests"
+    "helpers:pinGitHubActionDigests",
+    "customManagers:biomeVersions"
   ],
+  "platformAutomerge": false,
   "packageRules": [
     {
-      "groupName": "all non-major dependencies",
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "automerge": true
-    }
-  ],
-  "customManagers": [
-    {
-      "customType": "regex",
-      "fileMatch": ["^biome\\.json$"],
-      "matchStrings": [
-        "\"\\$schema\":\\s*\"https://biomejs\\.dev/schemas/(?<currentValue>[^/]+)/schema\\.json\""
-      ],
-      "depNameTemplate": "@biomejs/biome",
-      "datasourceTemplate": "npm",
-      "versioningTemplate": "npm"
     }
   ]
 }
