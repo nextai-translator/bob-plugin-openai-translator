@@ -1,7 +1,5 @@
 #!/usr/bin/env bun
 
-import { cp, mkdtemp, rm } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { $, semver } from 'bun';
 
@@ -18,8 +16,6 @@ interface Appcast {
   identifier: string;
   versions: VersionInfo[];
 }
-
-type PluginInfo = Record<string, unknown> & { version: string };
 
 const rootDir = path.resolve(import.meta.dir, '..');
 const distDir = path.resolve(rootDir, 'dist');
@@ -129,58 +125,31 @@ async function buildAndCheck() {
   await $`bun run check:runtime`.cwd(rootDir);
 }
 
-async function readDistInfo(): Promise<PluginInfo> {
-  const info = (await Bun.file(
-    path.join(distDir, 'info.json'),
-  ).json()) as Record<string, unknown>;
-  if (typeof info.version !== 'string') {
-    throw new Error('dist/info.json has no string version field');
-  }
-  return info as PluginInfo;
-}
-
-async function createDevelopmentVersion(): Promise<string> {
-  const info = await readDistInfo();
-  return formatDevelopmentVersion(info.version, Date.now());
-}
-
-async function packagePlugin(
-  archiveVersion: string,
-  metadataVersion?: string,
-): Promise<string> {
+async function packagePlugin(archiveVersion: string): Promise<string> {
   const packageName = `openai-translator-${archiveVersion}.bobplugin`;
   const packagePath = path.join(distDir, packageName);
-  let sourceDir = distDir;
-  let stagingDir: string | undefined;
+  let info: Bun.BunFile | string = Bun.file(path.join(distDir, 'info.json'));
 
-  try {
-    if (metadataVersion) {
-      stagingDir = await mkdtemp(
-        path.join(os.tmpdir(), 'openai-translator-package-'),
-      );
-      const info = await readDistInfo();
-      info.version = metadataVersion;
-      await Promise.all([
-        cp(path.join(distDir, 'main.js'), path.join(stagingDir, 'main.js')),
-        cp(path.join(distDir, 'icon.png'), path.join(stagingDir, 'icon.png')),
-        Bun.write(
-          path.join(stagingDir, 'info.json'),
-          `${JSON.stringify(info, null, 2)}\n`,
-        ),
-      ]);
-      sourceDir = stagingDir;
+  if (archiveVersion === 'dev') {
+    const metadata = (await info.json()) as Record<string, unknown>;
+    if (typeof metadata.version !== 'string') {
+      throw new Error('dist/info.json has no string version field');
     }
-
-    console.log(`Creating package: ${packageName}...`);
-    await $`zip -j -X -FS ${packagePath} main.js info.json icon.png`.cwd(
-      sourceDir,
-    );
-    return packagePath;
-  } finally {
-    if (stagingDir) {
-      await rm(stagingDir, { recursive: true, force: true });
-    }
+    metadata.version = formatDevelopmentVersion(metadata.version, Date.now());
+    info = `${JSON.stringify(metadata, null, 2)}\n`;
   }
+
+  console.log(`Creating package: ${packageName}...`);
+  await Bun.Archive.write(
+    packagePath,
+    {
+      'main.js': Bun.file(path.join(distDir, 'main.js')),
+      'info.json': info,
+      'icon.png': Bun.file(path.join(distDir, 'icon.png')),
+    },
+    { format: 'zip' },
+  );
+  return packagePath;
 }
 
 async function updateAppcast(
@@ -298,10 +267,7 @@ if (import.meta.main) {
       }
       case undefined: {
         await buildAndCheck();
-        const packagePath = await packagePlugin(
-          'dev',
-          await createDevelopmentVersion(),
-        );
+        const packagePath = await packagePlugin('dev');
         console.log(`Development package created: ${packagePath}`);
         await $`open -R ${packagePath}`;
         break;
